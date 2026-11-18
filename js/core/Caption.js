@@ -1,6 +1,6 @@
 // 문구와 문자 이모지 모두 같은 선택/크기 조절 방식을 쓴다.
 class Caption {
-  constructor(text = '완전 내 얘기', isEmoji = false) {
+  constructor(text = '아이찡입니다~', isEmoji = false) {
     this.text = text;
     this.isEmoji = isEmoji;
     this.color = '#d9ff57';
