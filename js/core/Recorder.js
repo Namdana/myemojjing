@@ -1,104 +1,115 @@
-// 3초 카운트다운 → 캔버스를 초당 12장 캡처 → GIF 변환
-//
-// phase 흐름:  idle → countdown → recording → encoding → done
-//                ↑______ cancel() / reset() ______________|
+// 캔버스를 소리 없는 동영상으로 저장한다. GIF 대신 브라우저 지원에 따라 MP4 / WebM.
 class Recorder {
   constructor() {
     this.phase = 'idle';
-    this.duration = 1;       // 촬영 길이(초)
-    this.count = 3;          // 카운트다운 숫자
-    this.progress = 0;       // 촬영/변환 진행률 0~100
-    this.result = null;      // 완성된 GIF의 object URL
-    this.resultSize = 0;     // 완성된 GIF의 크기(바이트)
-
-    // 촬영을 시작할 때마다 번호를 새로 매긴다. 취소하면 번호가 바뀌어서,
-    // 돌고 있던 타이머/루프가 "내 번호가 아니네" 하고 스스로 멈춘다.
+    this.duration = 2;
+    this.count = 3;
+    this.progress = 0;
+    this.elapsed = 0;
+    this.result = null;
+    this.blob = null;
+    this.resultSize = 0;
+    this.extension = 'webm';
+    this.purpose = 'export';
     this.runId = 0;
-
-    this.onChange = () => {};        // 상태가 바뀔 때마다
-    this.onError = message => {};    // 변환 실패
+    this.native = null;
+    this.stream = null;
+    this.timer = null;
+    this.stopTimer = null;
+    this.onChange = () => {};
+    this.onError = () => {};
+    this.onCapture = async () => {};
+    this.beforeRecord = async () => {};
   }
 
-  get busy() {
-    return this.phase === 'countdown' || this.phase === 'recording' || this.phase === 'encoding';
-  }
+  get busy() { return ['countdown', 'recording', 'encoding'].includes(this.phase); }
+  update(values) { Object.assign(this, values); this.onChange(); }
 
-  // 값을 바꾸고 화면에 알린다.
-  update(values) {
-    Object.assign(this, values);
-    this.onChange();
-  }
-
-  // canvas: 찍을 <canvas> 요소
-  start(canvas) {
+  start(canvas, purpose = 'export') {
     if (this.phase !== 'idle') return;
+    if (!window.MediaRecorder || !canvas.captureStream) {
+      this.onError('이 브라우저는 동영상 저장을 지원하지 않아요. 최신 Chrome 또는 Safari에서 열어 주세요.');
+      return;
+    }
     const id = ++this.runId;
-    this.update({ phase: 'countdown', count: 3, progress: 0 });
-
-    const timer = setInterval(() => {
-      if (id !== this.runId) {          // 취소됨
-        clearInterval(timer);
-      } else if (this.count > 1) {      // 3 → 2 → 1
-        this.update({ count: this.count - 1 });
-      } else {                          // 1 다음: 촬영 시작
-        clearInterval(timer);
-        this.record(id, canvas);
-      }
-    }, 1000);
-  }
-
-  record(id, canvas) {
-    const ctx = canvas.getContext('2d');
-    const frames = [];
-    const totalMs = this.duration * 1000;
-    const frameGapMs = 1000 / 12;
-    const startedAt = performance.now();
-    let nextFrameAt = 0;
-    this.update({ phase: 'recording' });
-
-    const tick = now => {
-      if (id !== this.runId) return;    // 취소됨
-      const elapsed = now - startedAt;
-
-      if (elapsed < totalMs && elapsed >= nextFrameAt) {
-        frames.push(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
-        nextFrameAt = elapsed + frameGapMs;
-      }
-      this.update({ progress: Math.min(100, elapsed / totalMs * 100) });
-
-      if (elapsed < totalMs) requestAnimationFrame(tick);
-      else this.encode(id, frames, canvas.width, totalMs);
-    };
-    requestAnimationFrame(tick);
-  }
-
-  async encode(id, frames, size, durationMs) {
-    this.update({ phase: 'encoding', progress: 0 });
-    try {
-      const onProgress = progress => this.update({ progress });
-      const isCancelled = () => id !== this.runId;
-      const bytes = await encodeGif(frames, size, durationMs, onProgress, isCancelled);
-      if (!bytes) return;   // 취소됨
-
-      const blob = new Blob([bytes], { type: 'image/gif' });
-      this.update({ phase: 'done', result: URL.createObjectURL(blob), resultSize: blob.size });
-    } catch (error) {
-      console.error('GIF 변환 실패:', error);
-      this.phase = 'idle';
-      this.onError('GIF를 만들지 못했어요. 다시 촬영해 주세요.');
+    this.purpose = purpose;
+    this.elapsed = 0;
+    if (purpose === 'capture') {
+      this.update({ phase: 'countdown', count: 3, progress: 0 });
+      this.timer = setInterval(() => {
+        if (id !== this.runId) { clearInterval(this.timer); return; }
+        if (this.count > 1) this.update({ count: this.count - 1 });
+        else { clearInterval(this.timer); this.record(id, canvas); }
+      }, 1000);
+    } else {
+      this.update({ phase: 'encoding', progress: 0 });
+      this.record(id, canvas);
     }
   }
 
-  // 촬영/변환 중단
+  async record(id, canvas) {
+    try {
+      await this.beforeRecord();
+      if (id !== this.runId) return;
+      const mimeType = ['video/mp4;codecs=avc1.42E01E', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/mp4', 'video/webm']
+        .find(type => MediaRecorder.isTypeSupported(type));
+      if (!mimeType) throw new Error('지원하는 동영상 저장 형식이 없어요. 최신 브라우저를 사용해 주세요.');
+      const stream = canvas.captureStream(30);
+      this.stream = stream;
+      const native = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4000000 });
+      this.native = native;
+      const chunks = [];
+      native.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      native.onerror = () => { if (id === this.runId) this.fail('동영상 저장이 중단됐어요. 다시 시도해 주세요.'); };
+      native.onstop = async () => {
+        stream.getTracks().forEach(track => track.stop());
+        if (this.stream === stream) this.stream = null;
+        if (this.native === native) this.native = null;
+        if (id !== this.runId) return;
+        clearTimeout(this.stopTimer);
+        try {
+          const blob = new Blob(chunks, { type: native.mimeType || mimeType });
+          if (!blob.size) throw new Error('영상이 비어 있어요. 다시 촬영해 주세요.');
+          if (this.purpose === 'capture') {
+            this.update({ phase: 'encoding', progress: 100 });
+            await this.onCapture(blob);
+            if (id === this.runId) this.update({ phase: 'idle', progress: 0 });
+          } else {
+            if (this.result) URL.revokeObjectURL(this.result);
+            this.update({ phase: 'done', blob, result: URL.createObjectURL(blob), resultSize: blob.size, progress: 100, extension: blob.type.includes('mp4') ? 'mp4' : 'webm' });
+          }
+        } catch (error) { if (id === this.runId) this.fail(error.message); }
+      };
+      this.update({ phase: 'recording', progress: 0 });
+      native.start(100);
+      const start = performance.now();
+      const durationMs = this.duration * 1000;
+      this.stopTimer = setTimeout(() => { if (native.state === 'recording') native.stop(); }, durationMs);
+      const tick = now => {
+        if (id !== this.runId || native.state !== 'recording') return;
+        this.elapsed = Math.min((now - start) / 1000, this.duration);
+        this.update({ progress: Math.min(100, this.elapsed / this.duration * 100) });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    } catch (error) { if (id === this.runId) this.fail(error.message); }
+  }
+
+  fail(message) { this.cancel(); this.onError(message); }
   cancel() {
     if (!this.busy) return;
     this.runId++;
-    this.update({ phase: 'idle', progress: 0 });
+    clearInterval(this.timer);
+    clearTimeout(this.stopTimer);
+    if (this.native?.state === 'recording') this.native.stop();
+    this.stream?.getTracks().forEach(track => track.stop());
+    this.stream = null;
+    this.native = null;
+    this.update({ phase: 'idle', progress: 0, elapsed: 0 });
   }
-
-  // 완성된 GIF를 버리고 다시 촬영 준비
   reset() {
+    this.cancel();
     if (this.result) URL.revokeObjectURL(this.result);
-    this.update({ phase: 'idle', result: null, progress: 0 });
+    this.update({ phase: 'idle', result: null, blob: null, resultSize: 0, progress: 0, elapsed: 0 });
   }
 }
