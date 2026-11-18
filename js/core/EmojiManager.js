@@ -21,13 +21,21 @@ class EmojiManager {
 
   constructor() {
     this.size = 480;
-    this.p = null;        // p5 인스턴스. 최종 결과 캔버스이자 GIF로 찍히는 대상 (mount()에서 만든다)
+    this.p = null;        // p5 인스턴스. 미리보기이자 동영상으로 저장하는 캔버스
     this.source = null;   // 효과를 입히기 전 원본(카메라 영상)이 그려지는 p5.Graphics
+    this.preview = null;  // 효과 처리한 배경. 드래그할 때는 이 배경을 재사용한다.
 
     // 캔버스에 올라가는 것들
     this.camera = new Camera();
     this.effect = new Effect();
     this.caption = new Caption();
+    this.stickers = [];
+    this.editor = null;
+    this.mode = 'edit';
+    this.animation = 'pop';
+    this.fade = 'both';
+    this.motionPreview = false;
+    this.previewStarted = 0;
 
     this.recorder = new Recorder();
 
@@ -36,6 +44,15 @@ class EmojiManager {
 
     this.recorder.onChange = () => this.onChange();
     this.recorder.onError = message => this.setError(message);
+    this.recorder.beforeRecord = async () => {
+      await this.camera.rewind();
+      this.draw(this.p);
+    };
+    this.recorder.onCapture = async blob => {
+      await this.camera.loadFile(blob);
+      this.mode = 'edit';
+      document.body.classList.remove('focus-mode');
+    };
     this.camera.onEnded = () => {
       this.recorder.cancel();
       this.setError('카메라 연결이 끊겼어요. 다시 연결해 주세요.');
@@ -47,11 +64,14 @@ class EmojiManager {
     new p5(p => {
       p.setup = () => {
         p.createCanvas(this.size, this.size);
-        p.pixelDensity(1);   // 레티나에서도 정확히 480×480 픽셀로 (GIF 크기와 맞춤)
+        p.pixelDensity(1);   // 레티나에서도 정확히 480×480 픽셀로 저장
         p.frameRate(30);
         this.source = p.createGraphics(this.size, this.size);
         this.source.pixelDensity(1);
+        this.preview = p.createGraphics(this.size, this.size);
+        this.preview.pixelDensity(1);
         this.p = p;
+        this.editor = new CanvasEditor(this, host);
         this.onChange();
       };
       p.draw = () => this.draw(p);
@@ -60,18 +80,57 @@ class EmojiManager {
 
   // 매 프레임: 원본(source)을 그리고 → 효과를 입혀 캔버스에 옮기고 → 문구를 얹는다.
   draw(p) {
+    if (!p || !this.source || !this.preview) return;
     this.source.background('#191b18');
     if (this.camera.on) this.camera.draw(this.source);
 
-    this.effect.draw(p, this.source);
-    this.caption.draw(p);
+    if (this.mode === 'shoot') this.preview.image(this.source, 0, 0);
+    else this.effect.draw(this.preview, this.source);
+    this.drawComposition();
+  }
+
+  // 포인터 이동 시에도 즉시 호출해서 글자/이미지와 선택 테두리를 같은 화면에 반영한다.
+  // 배경 효과는 재계산하지 않아 드래그 응답 속도를 유지한다.
+  drawComposition() {
+    const p = this.p;
+    if (!p || !this.preview) return;
+    p.image(this.preview, 0, 0);
+    if (this.mode !== 'shoot') {
+      const animating = this.motionPreview || (this.recorder.busy && this.recorder.purpose === 'export');
+      const time = this.motionPreview ? ((performance.now() - this.previewStarted) / 1000) % this.recorder.duration : this.recorder.elapsed;
+      for (const item of [this.caption, ...this.stickers]) {
+        const ctx = p.drawingContext;
+        ctx.save();
+        if (animating) {
+          const b = item.getBounds(p);
+          const progress = Math.min(1, time / this.recorder.duration);
+          const edge = Math.min(0.25, this.recorder.duration / 4);
+          const fadeIn = ['in', 'both'].includes(this.fade) ? Math.min(1, time / edge) : 1;
+          const fadeOut = ['out', 'both'].includes(this.fade) ? Math.min(1, (this.recorder.duration - time) / edge) : 1;
+          ctx.globalAlpha = Math.max(0, Math.min(fadeIn, fadeOut));
+          ctx.translate(b.x, b.y);
+          if (this.animation === 'pop') {
+            const t = Math.min(1, time / 0.4);
+            const scale = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
+            ctx.scale(Math.max(.01, scale), Math.max(.01, scale));
+          }
+          if (this.animation === 'float') ctx.translate(0, Math.sin(progress * Math.PI * 4) * 12);
+          if (this.animation === 'shake') ctx.rotate(Math.sin(progress * Math.PI * 12) * .08);
+          if (this.animation === 'spin') ctx.rotate(progress * Math.PI * 2);
+          ctx.translate(-b.x, -b.y);
+        }
+        item.draw(p);
+        ctx.restore();
+      }
+    }
+    this.editor?.update();
   }
 
   // ── 부품 사이 조율 ─────────────────────────────────────────
 
-  async startCamera() {
+  async startCamera(facing = this.camera.facingMode) {
     this.setError('');
-    const connecting = this.camera.start();
+    const connecting = this.camera.start(facing);
     this.onChange();   // "연결 중…" 표시
     try {
       await connecting;
@@ -90,7 +149,8 @@ class EmojiManager {
   capture() {
     if (!this.camera.on) return;   // 찍을 대상이 없음
     this.error = '';
-    this.recorder.start(this.p.canvas);
+    this.motionPreview = false;
+    this.recorder.start(this.p.canvas, this.mode === 'shoot' ? 'capture' : 'export');
   }
 
   setError(message) {

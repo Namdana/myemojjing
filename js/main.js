@@ -1,216 +1,186 @@
-// 화면(UI) 담당.
-//   버튼을 누르면 → EmojiManager의 값을 바꾸고
-//   값이 바뀌면   → render()가 화면 전체를 현재 값에 맞게 다시 맞춘다.
-
-const EFFECTS = [
-  ['original', '오리지널'],
-  ['mono', '모노'],
-  ['dots', '하프톤'],
-  ['ascii', '아스키'],
-  ['pixel', '픽셀'],
-];
-const DURATIONS = [0.5, 1, 1.5, 2, 3];
-const PRESETS = ['완전 내 얘기', '어쩌라고~', '오늘도 버텼다', 'ㅋㅋㅋㅋㅋ', '진짜요?'];
-const COLORS = ['#d9ff57', '#ffffff', '#ff9ac6', '#8ed9ff', '#ffb45d'];
-const STAGE_LABELS = {
-  countdown: 'READY TO LOOP',
-  recording: 'RECORDING',
-  encoding: 'MAKING YOUR LOOP',
-  done: 'YOUR LOOP IS READY',
-};
-
 const $ = selector => document.querySelector(selector);
-
 const emoji = EmojiManager.getInstance();
 const { camera, effect, caption, recorder } = emoji;
+const EFFECTS = [['original','오리지널'],['retro','레트로'],['dream','드림'],['mono','모노'],['dots','하프톤'],['ascii','아스키'],['pixel','픽셀']];
+const ANIMATIONS = [['none','없음'],['pop','팝업!'],['float','둥실'],['shake','갸우뚱'],['spin','빙글']];
+const COLORS = ['#d9ff57','#ffffff','#ff9ac6','#8ed9ff','#ffb45d'];
+const PHRASES = [ ['완전 내 얘기','어쩌라고~','오늘도 버텼다','ㅋㅋㅋㅋㅋ','진짜요?'], ['일단 커피부터','내가 해냄 ✨','퇴근시켜줘','ㅇㅋ 접수','아무튼 귀여움'], ['잠시만요?!','대박이다','오늘 폼 미쳤다','그럴 수 있지','지금 가는 중'] ];
+const FONTS = [ ['Arial, sans-serif','기본 고딕'], ['"Apple SD Gothic Neo", "Malgun Gothic", sans-serif','시스템 고딕'], ['"Arial Black", Impact, sans-serif','두꺼운 영문'], ['"Times New Roman", "Batang", serif','클래식 명조'], ['Georgia, "Nanum Myeongjo", serif','조지아 명조'], ['"Courier New", monospace','타자기'], ['"Comic Sans MS", cursive','손글씨 영문'] ];
+let phrasePage = 0;
+let customFontId = 0;
+let loadingSticker = false;
 
-emoji.onChange = render;
-emoji.mount($('#stage-host'));
-
-
-// ── 1. 선택 버튼 만들기 (촬영 길이, 효과, 문구 프리셋, 색) ────────
-
-// container 안에 버튼을 하나 만든다. 누르면 onClick(value) 후 화면을 갱신한다.
-function addOption(container, value, label, onClick) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.dataset.value = value;
-  button.textContent = label;
-  button.onclick = () => {
-    onClick(value);
-    render();
-  };
-  $(container).appendChild(button);
-  return button;
+function show(selector, visible) { $(selector).hidden = !visible; }
+function option(container, value, label, action) {
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.value = value; b.textContent = label;
+  b.onclick = () => { action(value); render(); }; $(container).append(b); return b;
 }
-
-function setColor(color) {
-  effect.color = color;
-  caption.color = color;
-}
-
-for (const seconds of DURATIONS) {
-  addOption('#durations', seconds, `${seconds}초`, value => { recorder.duration = Number(value); });
-}
-for (const [type, name] of EFFECTS) {
-  addOption('#effects', type, name, value => { effect.type = value; });
-}
-for (const text of PRESETS) {
-  addOption('#presets', text, text, value => { caption.text = value; });
-}
-for (const color of COLORS) {
-  const button = addOption('#colors', color, '', setColor);
-  button.style.background = color;
-  button.title = color;
-}
-
-
-// ── 2. 버튼/입력 연결 ───────────────────────────────────────
-
-// 카메라
-$('#camera-on').onclick = () => emoji.startCamera();
-$('#camera-off').onclick = () => emoji.stopCamera();
-$('#mirror').onclick = () => { camera.mirror = !camera.mirror; render(); };
-
-// 촬영
-$('#shutter').onclick = () => emoji.capture();
-$('#cancel').onclick = () => recorder.cancel();
-$('#retake').onclick = () => recorder.reset();
-
-// 효과, 문구, 색
-$('#intensity').oninput = event => {
-  effect.intensity = Number(event.target.value);
-  render();
-};
-$('#caption').oninput = event => {
-  caption.text = event.target.value.split('\n').slice(0, 2).join('\n');   // 최대 두 줄
-  render();
-};
-$('#pos-top').onclick = () => { caption.position = 'top'; render(); };
-$('#pos-bottom').onclick = () => { caption.position = 'bottom'; render(); };
-$('#text-size').onchange = event => { caption.fontSize = Number(event.target.value); };
-$('#custom-color').oninput = event => {
-  setColor(event.target.value);
-  render();
-};
-
-// 오류, 도움말
-$('#error-close').onclick = () => emoji.setError('');
-$('#help-open').onclick = () => $('#help').showModal();
-for (const button of document.querySelectorAll('#help [data-close]')) {
-  button.onclick = () => $('#help').close();
-}
-
-// 촬영 중에 탭이 가려지면 프레임이 멈춰서 빈 GIF가 되므로 취소한다.
-document.addEventListener('visibilitychange', () => {
-  const capturing = recorder.phase === 'countdown' || recorder.phase === 'recording';
-  if (document.hidden && capturing) {
-    recorder.cancel();
-    emoji.setError('촬영이 중단됐어요. 화면을 켠 상태에서 다시 촬영해 주세요.');
+function mark(container, value) {
+  for (const b of document.querySelectorAll(`${container} button`)) {
+    const selected = b.dataset.value === String(value);
+    b.classList.toggle('active', selected); b.setAttribute('aria-pressed', selected);
   }
+}
+function refreshCanvas() { emoji.drawComposition(); render(); }
+function locked() { return recorder.busy || recorder.phase === 'done'; }
+function setMode(mode) {
+  if (locked() || camera.busy) return;
+  emoji.mode = mode; emoji.motionPreview = false;
+  document.body.classList.toggle('focus-mode', mode === 'shoot');
+  emoji.draw(emoji.p); render();
+}
+function setColor(value) { caption.color = value; effect.color = value; refreshCanvas(); }
+function renderPresets() {
+  $('#presets').replaceChildren();
+  for (const text of PHRASES[phrasePage]) option('#presets',text,text,value=>{ caption.text=value; emoji.editor?.select(caption); refreshCanvas(); });
+}
+for (const seconds of [1,2,3,5]) option('#durations',seconds,`${seconds}초`,value=>{recorder.duration=Number(value);});
+for (const [value,label] of EFFECTS) option('#effects',value,label,value=>{effect.type=value;emoji.draw(emoji.p);});
+for (const [value,label] of ANIMATIONS) option('#animations',value,label,value=>{emoji.animation=value;});
+for (const color of COLORS) { const b=option('#colors',color,'',setColor);b.style.background=color;b.title=color;b.setAttribute('aria-label',`글자 색상 ${color}`); }
+for (const [value,label] of FONTS) $('#font-family').add(new Option(label,value));
+renderPresets();
+for (const symbol of ['😀','😂','😍','😎','🔥','❤️','✨','👍']) option('#emoji-stickers',symbol,symbol,value=>{
+  const sticker=new Caption(value,true);sticker.x=sticker.y=240;emoji.stickers.push(sticker);emoji.editor?.select(sticker);refreshCanvas();
 });
-
-
-// ── 3. 현재 값 → 화면 ───────────────────────────────────────
-
-function show(selector, visible) {
-  $(selector).hidden = !visible;
+for (const [index,asset] of STICKER_LIBRARY.entries()) {
+  const b=document.createElement('button');b.type='button';b.className='gallery-sticker';
+  const img=document.createElement('img');img.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(asset.svg)}`;img.alt='';
+  const label=document.createElement('span');label.textContent=asset.name;b.append(img,label);
+  b.onclick=()=>addLibrarySticker(index);$('#custom-stickers').append(b);
+}
+async function addLibrarySticker(index) {
+  if (locked() || loadingSticker) return;
+  loadingSticker=true;
+  try { const sticker=await makeLibrarySticker(index); if (locked()) return; emoji.stickers.push(sticker);emoji.editor?.select(sticker);refreshCanvas(); }
+  catch {emoji.setError('스티커를 불러오지 못했어요. 다시 시도해 주세요.');}
+  finally {loadingSticker=false;}
 }
 
-// container 안의 버튼 중 data-value가 value인 것만 선택 표시
-function markSelected(container, value) {
-  for (const button of document.querySelectorAll(`${container} button`)) {
-    button.classList.toggle('active', button.dataset.value === String(value));
+$('#enter-shoot').onclick=async()=>{
+  if(locked()||camera.busy)return;
+  if(!camera.on||camera.sourceType!=='camera')await emoji.startCamera();
+  if(camera.on&&camera.sourceType==='camera')setMode('shoot');
+};
+$('#shoot-done').onclick=()=>setMode('edit');
+$('#camera-on').onclick=()=>emoji.startCamera();
+$('#switch-camera').onclick=()=>emoji.startCamera(camera.facingMode==='user'?'environment':'user');
+$('#camera-off').onclick=()=>emoji.stopCamera();
+$('#mirror').onclick=()=>{camera.mirror=!camera.mirror;emoji.draw(emoji.p);render();};
+$('#shutter').onclick=()=>emoji.capture();
+$('#cancel').onclick=()=>recorder.cancel();
+$('#retake').onclick=()=>{ $('#result-video').pause();recorder.reset();setMode('edit'); };
+$('#upload-video').onclick=()=>$('#video-file').click();
+$('#video-file').onchange=async event=>{
+  const file=event.target.files[0];event.target.value='';if(!file||locked())return;
+  if(file.size>100*1024*1024){emoji.setError('100MB 이하의 영상을 선택해 주세요.');return;}
+  emoji.setError('');
+  const loading=camera.loadFile(file);render();
+  try {await loading;setMode('edit');if(Number.isFinite(camera.video.duration)) recorder.duration=Math.max(1,Math.min(5,Math.round(camera.video.duration)));}
+  catch(error){emoji.setError(error.message);}finally{render();}
+};
+$('#caption').oninput=event=>{caption.text=event.target.value.split('\n').slice(0,2).join('\n');emoji.editor?.select(caption);refreshCanvas();};
+$('#recommend').onclick=()=>{phrasePage=(phrasePage+1)%PHRASES.length;renderPresets();render();};
+$('#font-family').onchange=event=>{caption.fontFamily=event.target.value;refreshCanvas();};
+$('#upload-font').onclick=()=>$('#font-file').click();
+$('#font-file').onchange=async event=>{
+  const file=event.target.files[0];event.target.value='';if(!file||locked())return;
+  if(file.size>10*1024*1024){emoji.setError('10MB 이하의 폰트 파일을 선택해 주세요.');return;}
+  $('#font-status').textContent='폰트 불러오는 중…';
+  try {
+    const name=`LocalReactionFont${++customFontId}`;
+    const font=await new FontFace(name,await file.arrayBuffer()).load();
+    document.fonts.add(font);$('#font-family').add(new Option(file.name,name));
+    if(!locked()){caption.fontFamily=name;$('#font-family').value=name;refreshCanvas();}
+    $('#font-status').textContent=`${file.name} 적용 가능 · 이 브라우저에서만 사용돼요.`;
+  }catch{ $('#font-status').textContent='폰트를 열지 못했어요. TTF, OTF, WOFF 파일을 확인해 주세요.'; }
+};
+for(const position of ['top','bottom']) $(`#pos-${position}`).onclick=()=>{caption.position=position;caption.x=caption.y=null;emoji.editor?.select(caption);refreshCanvas();};
+$('#select-caption').onclick=()=>emoji.editor?.select(caption);
+$('#delete-element').onclick=()=>{emoji.editor?.remove();refreshCanvas();};
+$('#custom-color').oninput=event=>setColor(event.target.value);
+$('#gradient').onchange=event=>{caption.gradient=event.target.checked;refreshCanvas();};
+$('#gradient-end').oninput=event=>{caption.gradientEnd=event.target.value;refreshCanvas();};
+$('#gradient-direction').onchange=event=>{caption.gradientDirection=event.target.value;refreshCanvas();};
+$('#intensity').oninput=event=>{effect.intensity=Number(event.target.value);emoji.draw(emoji.p);render();};
+$('#fade').onchange=event=>{emoji.fade=event.target.value;refreshCanvas();};
+$('#preview-motion').onclick=()=>{emoji.motionPreview=!emoji.motionPreview;emoji.previewStarted=performance.now();refreshCanvas();};
+$('#upload-image').onclick=()=>$('#image-file').click();
+$('#image-file').onchange=async event=>{
+  const files=[...event.target.files];event.target.value='';
+  for(const file of files){
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024){emoji.setError('10MB 이하의 PNG, JPG, WebP 이미지를 선택해 주세요.');continue;}
+    const url=URL.createObjectURL(file);
+    try {const image=new Image();image.src=url;await image.decode();if(locked())break;const sticker=new ImageSticker(image);emoji.stickers.push(sticker);emoji.editor?.select(sticker);refreshCanvas();}
+    catch {emoji.setError('이미지를 열지 못했어요. 다른 파일을 선택해 주세요.');}finally{URL.revokeObjectURL(url);}
   }
-}
+};
+$('#sticker-example').onclick=async()=>{
+  if(locked())return;
+  const glasses=await makeLibrarySticker(0);const sparkles=await makeLibrarySticker(2);
+  if(locked())return;
+  glasses.y=190;sparkles.x=370;sparkles.y=110;sparkles.scale=.65;
+  emoji.stickers.push(glasses,sparkles);caption.text='오늘 폼 미쳤다';caption.position='bottom';caption.x=caption.y=null;
+  emoji.editor?.select(glasses);refreshCanvas();
+};
+$('#export-open').onclick=()=>{if(emoji.mode==='shoot'&&!locked())setMode('edit');$('#share-status').textContent='';render();$('#export-dialog').showModal();};
+$('#export-close').onclick=()=>$('#export-dialog').close();
+$('#make-video').onclick=()=>{if(!camera.on)return;$('#export-dialog').close();if(emoji.mode==='shoot')setMode('edit');emoji.capture();};
+$('#share-video').onclick=async()=>{
+  if(!recorder.blob)return;
+  const file=new File([recorder.blob],`face-loop.${recorder.extension}`,{type:recorder.blob.type});
+  try {
+    if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'나의 FACE LOOP'});$('#share-status').textContent='공유 창으로 전달했어요.';}
+    else $('#share-status').textContent='이 브라우저는 파일 공유를 지원하지 않아요. 동영상을 저장해 첨부해 주세요.';
+  }catch(error){$('#share-status').textContent=error.name==='AbortError'?'공유를 취소했어요.':'공유하지 못했어요. 동영상을 저장해 주세요.';}
+};
+$('#error-close').onclick=()=>emoji.setError('');
+$('#help-open').onclick=()=>$('#help').showModal();
+for(const b of document.querySelectorAll('#help [data-close]'))b.onclick=()=>$('#help').close();
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&emoji.mode==='shoot'&&!locked())setMode('edit');});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&recorder.busy){recorder.cancel();emoji.setError('화면이 가려져 촬영을 취소했어요. 화면을 켠 상태로 다시 진행해 주세요.');}});
 
 function render() {
-  renderStage();
-  renderCaptureBar();
-  renderControls();
-
-  show('#error', emoji.error !== '');
-  $('#error-text').textContent = emoji.error;
+  const {phase,busy,duration,progress}=recorder;
+  const done=phase==='done',shoot=emoji.mode==='shoot',lock=busy||done,sourceBusy=camera.busy;
+  document.body.classList.toggle('shoot-mode',shoot);
+  $('#export-open').classList.toggle('active',done);
+  $('#export-open').disabled=busy||sourceBusy;
+  $('#enter-shoot').disabled=lock||sourceBusy;
+  show('#enter-shoot',!shoot&&!done);
+  $('#stage-label').textContent=done?'YOUR REACTION IS READY':phase==='countdown'?'READY, SET…':busy?(recorder.purpose==='capture'?'RECORDING YOUR FACE':'MAKING YOUR REACTION'):shoot?'CAMERA STUDIO':camera.on?'YOUR CANVAS · LIVE':'YOUR CANVAS';
+  show('#error',!!emoji.error);$('#error-text').textContent=emoji.error;
+  show('#invite',!camera.on&&!busy&&!done);show('#countdown',phase==='countdown');show('#encoding',phase==='encoding');show('#rec-pill',phase==='recording');show('#result-video',done);
+  $('#count').textContent=recorder.count;$('#remain').textContent=`${Math.max(0,duration*(1-progress/100)).toFixed(1)}s`;
+  $('#record-label').textContent=recorder.purpose==='capture'?'REC':'EXPORT';
+  $('#camera-on').disabled=sourceBusy;$('#camera-on').textContent=sourceBusy?'연결 중…':'카메라 켜기 ↗';
+  for(const id of ['#upload-video','#switch-camera','#camera-off','#mirror'])$(id).disabled=lock||sourceBusy;
+  show('#camera-off',camera.on);$('#mirror').classList.toggle('active',camera.mirror);
+  $('#meta').textContent=done?`${recorder.extension.toUpperCase()} · ${(recorder.resultSize/1024/1024).toFixed(1)} MB`:`${duration} SEC · ${camera.sourceType==='file'?'UPLOADED CLIP':camera.on?'CAMERA':'PREVIEW'}`;
+  show('#capture-progress',busy);$('#capture-progress').value=progress;
+  show('#capture-idle',!done);show('#capture-done',done);show('#cancel',busy);show('#shoot-done',shoot&&!busy);
+  $('#shutter').disabled=busy||sourceBusy||!camera.on;$('#shutter').textContent=shoot?'●':'↗';
+  $('#shutter').setAttribute('aria-label',shoot?'촬영 시작':'편집한 동영상 만들기');
+  $('#capture-hint').textContent=busy?(recorder.purpose==='capture'?'지금, 마음껏 표현해요.':'움직임을 영상에 담는 중…'):shoot?'준비되면 눌러주세요.':'이대로 마음에 들어요?';
+  $('#capture-meta').textContent=shoot?`3초 준비 + ${duration}초 촬영`:`${duration}초 동영상 만들기`;
+  $('#controls').disabled=lock||shoot;$('#delete-element').disabled=!emoji.editor?.selected;
+  $('#preview-motion').textContent=emoji.motionPreview?'Ⅱ 미리보기 정지':'▷ 미리보기';
+  mark('#durations',duration);mark('#effects',effect.type);mark('#presets',caption.text);mark('#colors',caption.color);mark('#animations',emoji.animation);
+  if($('#caption').value!==caption.text)$('#caption').value=caption.text;
+  $('#caption-count').textContent=`${caption.text.length}/60`;
+  $('#font-family').value=caption.fontFamily;$('#gradient').checked=caption.gradient;$('#gradient-end').disabled=!caption.gradient;$('#gradient-direction').disabled=!caption.gradient;
+  $('#gradient-end').value=caption.gradientEnd;$('#gradient-direction').value=caption.gradientDirection;
+  $('#pos-top').classList.toggle('active',caption.position==='top'&&caption.y===null);$('#pos-bottom').classList.toggle('active',caption.position==='bottom'&&caption.y===null);
+  $('#color-hex').textContent=caption.color.toUpperCase();$('#custom-color').value=caption.color;$('#fade').value=emoji.fade;
+  $('#intensity').disabled=!effect.usesIntensity;$('#intensity').value=effect.intensity;$('#intensity-label').textContent=effect.usesIntensity?'효과 입자 크기':'선택한 무드를 그대로 적용해요';$('#intensity-value').textContent=effect.usesIntensity?effect.intensity:'';
+  $('#export-spec').textContent=`${duration}초 · ${ANIMATIONS.find(([v])=>v===emoji.animation)[1]} · ${EFFECTS.find(([v])=>v===effect.type)[1]}`;
+  $('#make-video').disabled=!camera.on||busy||sourceBusy;show('#make-video',!done);show('#export-download',done);show('#share-video',done);
+  if(done){
+    if($('#result-video').src!==recorder.result){$('#result-video').src=recorder.result;$('#result-video').play().catch(()=>{});}
+    for(const id of ['#download','#export-download']){$(id).href=recorder.result;$(id).download=`face-loop.${recorder.extension}`;}
+  }else if($('#result-video').hasAttribute('src')){$('#result-video').pause();$('#result-video').removeAttribute('src');$('#result-video').load();}
+  emoji.editor?.update();
 }
-
-// 캔버스와 그 위에 겹치는 안내들 (캔버스 바깥 DOM이라 GIF에는 안 찍힌다)
-function renderStage() {
-  const { phase, duration, progress } = recorder;
-  const remainingSeconds = (100 - progress) / 100 * duration;
-
-  let label = STAGE_LABELS[phase];
-  if (!label) label = camera.on ? 'CAMERA IS ON' : 'CAMERA IS OFF';
-  $('#stage-label').textContent = label;
-
-  show('#invite', phase === 'idle' && !camera.on);
-  show('#countdown', phase === 'countdown');
-  show('#rec-pill', phase === 'recording');
-  show('#encoding', phase === 'encoding');
-  show('#result-gif', phase === 'done');
-
-  $('#count').textContent = recorder.count;
-  $('#remain').textContent = `${remainingSeconds.toFixed(1)}s`;
-  $('#encode-progress').textContent = `${Math.round(progress)}%`;
-
-  $('#camera-on').disabled = camera.busy;
-  $('#camera-on').textContent = camera.busy ? '카메라 연결 중…' : '카메라 켜기 →';
-
-  // 완성된 GIF가 새로 나왔을 때만 미리보기와 저장 링크를 갈아 끼운다.
-  if (phase === 'done' && $('#result-gif').src !== recorder.result) {
-    $('#result-gif').src = recorder.result;
-    $('#download').href = recorder.result;
-    $('#download').download = `face-loop-${Date.now()}.gif`;
-  }
-}
-
-// 캔버스 아래: 정보 줄, 촬영 버튼, 저장/다시 촬영
-function renderCaptureBar() {
-  const { phase, duration, progress, busy } = recorder;
-  const done = phase === 'done';
-  const megabytes = (recorder.resultSize / 1024 / 1024).toFixed(1);
-
-  $('#meta').textContent = done ? `GIF · ${duration} SEC · ${megabytes} MB` : `${duration} SEC · INFINITE POSSIBILITIES`;
-  show('#camera-off', camera.on && !busy);
-  $('#mirror').disabled = busy || done;
-
-  show('#capture-progress', phase === 'recording' || phase === 'encoding');
-  $('#capture-progress').value = progress;
-
-  show('#capture-idle', !done);
-  show('#capture-done', done);
-  $('#shutter').disabled = busy || !camera.on;
-  $('#shutter').textContent = phase === 'recording' ? '■' : '●';
-  $('#capture-hint').textContent = phase === 'recording' ? '지금, 마음껏 표현해요.' : '준비되면 눌러주세요.';
-  $('#capture-meta').textContent = `3초 카운트다운 + ${duration}초 촬영`;
-
-  show('#cancel', busy);
-  $('#cancel').textContent = phase === 'encoding' ? '✕ 변환 취소' : '✕ 촬영 취소';
-}
-
-// 오른쪽 설정 패널
-function renderControls() {
-  const locked = recorder.busy || recorder.phase === 'done';   // 촬영 중이거나 결과를 보는 중에는 못 바꾼다
-  $('#controls').disabled = locked;
-
-  markSelected('#durations', recorder.duration);
-  markSelected('#effects', effect.type);
-  markSelected('#presets', caption.text);
-  markSelected('#colors', effect.color);
-
-  $('#intensity').disabled = !effect.usesIntensity;
-  $('#intensity').value = effect.intensity;
-  $('#intensity-label').textContent = effect.usesIntensity ? '효과 입자 크기' : '원본 그대로, 표정에 집중해요';
-  $('#intensity-value').textContent = effect.intensity;
-
-  // 입력 중인 칸을 건드리면 커서가 튀므로, 값이 다를 때만 넣는다.
-  if ($('#caption').value !== caption.text) $('#caption').value = caption.text;
-  $('#caption-count').textContent = `${caption.text.length}/30`;
-  $('#pos-top').classList.toggle('active', caption.position === 'top');
-  $('#pos-bottom').classList.toggle('active', caption.position === 'bottom');
-
-  $('#color-hex').textContent = effect.color.toUpperCase();
-  $('#custom-color').value = effect.color;
-  $('#how-duration').textContent = recorder.duration;
-}
-
+emoji.onChange=render;
+emoji.mount($('#stage-host'));
 render();
