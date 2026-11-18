@@ -1,0 +1,114 @@
+// 편집 테두리는 DOM으로 표시한다. 녹화하는 캔버스에는 그려지지 않는다.
+class CanvasEditor {
+  constructor(manager, host) {
+    this.manager = manager;
+    this.selected = null;
+    this.drag = null;
+    this.host = host;
+    this.layer = document.createElement('div');
+    this.layer.className = 'canvas-editor';
+    this.layer.setAttribute('aria-label', '캔버스 요소 편집');
+    this.box = document.createElement('div');
+    this.box.className = 'selection-box';
+    this.box.hidden = true;
+    for (const direction of ['nw', 'ne', 'se', 'sw']) {
+      const handle = document.createElement('span');
+      handle.className = `resize-handle handle-${direction}`;
+      handle.dataset.handle = direction;
+      this.box.append(handle);
+    }
+    this.layer.append(this.box);
+    host.append(this.layer);
+    this.layer.addEventListener('pointerdown', event => this.start(event));
+    this.layer.addEventListener('pointermove', event => this.move(event));
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      this.layer.addEventListener(type, () => { this.drag = null; });
+    }
+    document.addEventListener('keydown', event => {
+      if (/INPUT|TEXTAREA|SELECT/.test(event.target.tagName) || event.target.isContentEditable) return;
+      if (event.key === 'Escape') this.select(null);
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (this.selected && !this.locked) { event.preventDefault(); this.remove(); }
+      }
+    });
+  }
+
+  get locked() { return this.manager.recorder.busy || this.manager.recorder.phase === 'done' || this.manager.mode === 'shoot' || this.manager.motionPreview; }
+  get items() { return [this.manager.caption, ...this.manager.stickers].filter(item => item instanceof ImageSticker || item.text.trim()); }
+
+  select(item) {
+    this.selected = item;
+    this.update();
+    this.manager.onChange();
+  }
+
+  remove() {
+    if (this.locked || !this.selected) return;
+    if (this.selected === this.manager.caption) this.selected.text = '';
+    else this.manager.stickers = this.manager.stickers.filter(item => item !== this.selected);
+    this.select(null);
+  }
+
+  point(event) {
+    const rect = this.layer.getBoundingClientRect();
+    return { x: (event.clientX - rect.left) * 480 / rect.width, y: (event.clientY - rect.top) * 480 / rect.height };
+  }
+
+  start(event) {
+    if (this.locked || event.button !== 0 || this.drag) return;
+    const point = this.point(event);
+    const handle = event.target.dataset.handle;
+    let item = this.selected;
+    if (!handle) {
+      item = [...this.items].reverse().find(candidate => {
+        const b = candidate.getBounds(this.manager.p);
+        return Math.abs(point.x - b.x) <= b.width / 2 && Math.abs(point.y - b.y) <= b.height / 2;
+      });
+    }
+    this.select(item || null);
+    if (!item) return;
+    event.preventDefault();
+    this.layer.setPointerCapture(event.pointerId);
+    const bounds = item.getBounds(this.manager.p);
+    const dx = handle?.includes('e') ? 1 : handle?.includes('w') ? -1 : 0;
+    const dy = handle?.includes('s') ? 1 : handle?.includes('n') ? -1 : 0;
+    this.drag = { item, pointerId: event.pointerId, point, bounds, handle, dx, dy, scale: item.scale };
+  }
+
+  move(event) {
+    if (!this.drag || event.pointerId !== this.drag.pointerId) return;
+    if (this.locked) { this.drag = null; return; }
+    const point = this.point(event);
+    const { item, bounds: b, handle, dx, dy, scale, point: start } = this.drag;
+    if (handle) {
+      const vx = dx * b.width;
+      const vy = dy * b.height;
+      // 반대쪽 핸들을 고정한 채 비율을 유지하며 확대/축소한다.
+      const anchor = { x: b.x - vx / 2, y: b.y - vy / 2 };
+      let ratio = 1 + ((point.x - start.x) * vx + (point.y - start.y) * vy) / (vx * vx + vy * vy);
+      ratio = Math.max(16 / Math.max(b.width, b.height), Math.min(ratio, 460 / b.width, 460 / b.height));
+      item.scale = scale * ratio;
+      item.x = anchor.x + vx * ratio / 2;
+      item.y = anchor.y + vy * ratio / 2;
+    } else {
+      item.x = b.x + point.x - start.x;
+      item.y = b.y + point.y - start.y;
+    }
+    const resized = item.getBounds(this.manager.p);
+    item.x = Math.max(resized.width / 2, Math.min(480 - resized.width / 2, item.x));
+    item.y = Math.max(resized.height / 2, Math.min(480 - resized.height / 2, item.y));
+    this.manager.drawComposition();
+  }
+
+  update() {
+    this.layer.hidden = this.locked;
+    const visible = this.selected && this.items.includes(this.selected) && this.manager.p;
+    this.box.hidden = !visible;
+    if (!visible) return;
+    const b = this.selected.getBounds(this.manager.p);
+    Object.assign(this.box.style, {
+      left: `${(b.x - b.width / 2) / 480 * 100}%`, top: `${(b.y - b.height / 2) / 480 * 100}%`,
+      width: `${b.width / 480 * 100}%`, height: `${b.height / 480 * 100}%`,
+    });
+  }
+}

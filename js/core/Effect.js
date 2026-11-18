@@ -20,6 +20,21 @@ class Effect {
     } else if (this.type === 'mono') {
       p.image(source, 0, 0);
       p.filter(p.GRAY);
+    } else if (this.type === 'retro' || this.type === 'dream') {
+      const ctx = p.drawingContext;
+      ctx.save();
+      ctx.filter = this.type === 'retro' ? 'sepia(.55) saturate(.8) contrast(1.15)' : 'saturate(1.4) contrast(.9) brightness(1.1)';
+      ctx.drawImage(source.canvas, 0, 0);
+      ctx.restore();
+      if (this.type === 'retro') {
+        ctx.save();
+        ctx.fillStyle = '#190e1630';
+        for (let y = 0; y < p.height; y += 4) ctx.fillRect(0, y, p.width, 1);
+        const vignette = ctx.createRadialGradient(240, 240, 100, 240, 240, 340);
+        vignette.addColorStop(0, '#0000'); vignette.addColorStop(1, '#28120999');
+        ctx.fillStyle = vignette; ctx.fillRect(0, 0, p.width, p.height);
+        ctx.restore();
+      }
     } else {
       this.drawGrid(p, source);
     }
