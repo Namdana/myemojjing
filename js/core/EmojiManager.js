@@ -64,7 +64,7 @@ class EmojiManager {
     new p5(p => {
       p.setup = () => {
         p.createCanvas(this.size, this.size);
-        p.pixelDensity(1);   // 레티나에서도 정확히 480×480 픽셀로 저장
+        p.pixelDensity(this.previewDensity);
         p.frameRate(30);
         this.source = p.createGraphics(this.size, this.size);
         this.source.pixelDensity(1);
@@ -91,9 +91,19 @@ class EmojiManager {
 
   // 포인터 이동 시에도 즉시 호출해서 글자/이미지와 선택 테두리를 같은 화면에 반영한다.
   // 배경 효과는 재계산하지 않아 드래그 응답 속도를 유지한다.
+  get previewDensity() {
+    // 브라우저 확대와 실제 표시 크기까지 반영해 글자를 다시 그린다.
+    const displaySize = this.p?.canvas.clientWidth || this.size;
+    return Math.max(2, Math.ceil(displaySize * (window.devicePixelRatio || 1) / this.size));
+  }
+
   drawComposition() {
     const p = this.p;
     if (!p || !this.preview) return;
+    // 편집 화면의 글자는 화면 배율에 맞춰 선명하게, 녹화는 480×480으로 그린다.
+    const exporting = this.recorder.busy && this.recorder.purpose === 'export';
+    const density = exporting ? 1 : this.previewDensity;
+    if (p.pixelDensity() !== density) p.pixelDensity(density);
     p.image(this.preview, 0, 0);
     if (this.mode !== 'shoot') {
       const animating = this.motionPreview || (this.recorder.busy && this.recorder.purpose === 'export');
