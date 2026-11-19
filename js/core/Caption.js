@@ -10,6 +10,7 @@ class Caption {
     this.gradientDirection = 'vertical';
     this.fontSize = isEmoji ? 72 : 43;
     this.scale = 1;
+    this.rotation = 0;
     this.position = 'bottom';
     this.x = null;
     this.y = null;
@@ -91,6 +92,7 @@ class ImageSticker {
   constructor(image) {
     this.image = image;
     this.scale = 1;
+    this.rotation = 0;
     this.x = 240;
     this.y = 240;
     const fit = 140 / Math.max(image.naturalWidth, image.naturalHeight);

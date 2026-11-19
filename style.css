@@ -63,6 +63,13 @@ p { margin:8px 0; }
 @keyframes turn { to { transform:rotate(360deg); } }
 .canvas-editor { position:absolute; inset:0; z-index:2; touch-action:none; user-select:none; }
 .selection-box { position:absolute; border:2px solid #287cff; cursor:move; }
+.selection-box::before { content:''; position:absolute; left:50%; top:-26px; height:26px; border-left:2px solid #287cff; transform:translateX(-50%); pointer-events:none; }
+.rotate-handle { position:absolute; left:50%; top:-26px; width:14px; height:14px; min-width:0; padding:0; border:2px solid #ff4d4f; border-radius:50%; background:#ff4d4f; transform:translate(-50%,-50%); cursor:grab; touch-action:none; transition:none; }
+.rotate-handle::after { content:''; position:absolute; inset:-8px; border-radius:50%; }
+.camera-panel .rotate-handle:hover:not(:disabled),.rotate-handle:focus-visible { background:#ff4d4f; border-color:#ff4d4f; }
+.rotate-handle:active { cursor:grabbing; }
+.selection-box.rotation-inset::before { display:none; }
+.selection-box.rotation-inset .rotate-handle { top:18px; }
 .resize-handle { position:absolute; width:14px; height:14px; border:2px solid #287cff; border-radius:50%; background:#fff; transform:translate(-50%,-50%); }
 .handle-nw { left:0; top:0; cursor:nwse-resize; }.handle-ne { left:100%; top:0; cursor:nesw-resize; }.handle-se { left:100%; top:100%; cursor:nwse-resize; }.handle-sw { left:0; top:100%; cursor:nesw-resize; }
 .canvas-meta { font-size:10px; color:#a3ac96; }

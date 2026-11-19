@@ -66,7 +66,7 @@
         <section>
           <div class="section-title"><h2><i>01</i> 한마디 더하기</h2><span id="caption-count"></span></div>
           <textarea id="caption" aria-label="이모티콘 문구" maxlength="60" rows="2" placeholder="지금 하고 싶은 말은?"></textarea>
-          <div class="row between hint"><span>최대 두 줄 · 모서리를 잡아 크기 조절</span><button type="button" id="recommend" class="text-button">✳ 다른 문구 추천</button></div>
+          <div class="row between hint"><span>최대 두 줄 · 모서리로 크기, 원형 핸들로 회전</span><button type="button" id="recommend" class="text-button">✳ 다른 문구 추천</button></div>
           <div id="presets" class="row wrap"></div>
           <label class="field-label" for="font-family">폰트</label>
           <div class="row"><select id="font-family" aria-label="폰트 선택"></select><button type="button" id="upload-font" class="compact">＋ 내 폰트</button></div>
@@ -114,7 +114,7 @@
     <p id="share-status" class="hint" role="status"></p>
     <div class="integration"><div class="row between"><strong>Slack / Discord 자동 등록</strong><span class="pill">연결 필요</span></div><p>봇 연결과 스티커 형식 변환은 아직 준비 중이에요. 지금은 동영상을 저장하거나 기기 공유로 보내세요.</p></div>
   </dialog>
-  <dialog id="help" aria-labelledby="help-title"><button type="button" data-close class="close" aria-label="가이드 닫기">✕</button><small>A QUICK GUIDE</small><h2 id="help-title">짧은 표정이 나만의 리액션으로.</h2><ol><li>카메라를 켜서 바로 꾸미거나 영상을 불러오세요. 새로 찍으려면 ‘촬영하러 가기’를 누르세요.</li><li>글자, 색상, 스티커, 움직임과 필터를 고르세요.</li><li>캔버스에서 드래그해 이동하고 네 모서리로 크기를 바꾸세요.</li><li>내보내기에서 동영상을 만든 뒤 저장하거나 공유하세요.</li></ol><p>짧은 업로드 영상은 반복 재생돼요. 모든 작업은 기기 안에서 처리되며 새로고침하면 사라져요.</p><p>입체 소품은 위치를 직접 맞추는 스티커예요. 얼굴 자동 추적과 ML 효과는 아직 구현하지 않았어요.</p><button type="button" data-close>만들러 가기 ↗</button></dialog>
+  <dialog id="help" aria-labelledby="help-title"><button type="button" data-close class="close" aria-label="가이드 닫기">✕</button><small>A QUICK GUIDE</small><h2 id="help-title">짧은 표정이 나만의 리액션으로.</h2><ol><li>카메라를 켜서 바로 꾸미거나 영상을 불러오세요. 새로 찍으려면 ‘촬영하러 가기’를 누르세요.</li><li>글자, 색상, 스티커, 움직임과 필터를 고르세요.</li><li>캔버스에서 드래그해 이동하고 네 모서리로 크기를 바꾸세요. 선택 테두리의 빨간색 원형 핸들을 드래그하면 방향을 돌릴 수 있어요.</li><li>내보내기에서 동영상을 만든 뒤 저장하거나 공유하세요.</li></ol><p>짧은 업로드 영상은 반복 재생돼요. 모든 작업은 기기 안에서 처리되며 새로고침하면 사라져요.</p><p>입체 소품은 위치를 직접 맞추는 스티커예요. 얼굴 자동 추적과 ML 효과는 아직 구현하지 않았어요.</p><button type="button" data-close>만들러 가기 ↗</button></dialog>
   <script src="js/lib/p5.min.js"></script>
   <script src="js/core/Camera.js"></script><script src="js/core/Effect.js"></script><script src="js/core/Caption.js"></script><script src="js/core/Recorder.js"></script><script src="js/core/CanvasEditor.js"></script><script src="js/core/EmojiManager.js"></script><script src="js/core/StickerLibrary.js"></script><script src="js/main.js"></script>
 </body>

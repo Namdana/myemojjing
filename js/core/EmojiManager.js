@@ -109,6 +109,10 @@ class EmojiManager {
     for (const item of [this.caption, ...this.stickers]) {
       const ctx = p.drawingContext;
       ctx.save();
+      const center = item.getBounds(p);
+      ctx.translate(center.x, center.y);
+      ctx.rotate(item.rotation || 0);
+      ctx.translate(-center.x, -center.y);
       if (animating) {
         const b = item.getBounds(p);
         const progress = Math.min(1, time / this.recorder.duration);
