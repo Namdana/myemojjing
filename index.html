@@ -36,6 +36,11 @@
         <div id="encoding" class="overlay" role="status" hidden><span class="loading-mark">✳</span><h2>영상을 준비하는 중</h2><p>잠시만 기다려 주세요.</p></div>
         <div id="rec-pill" hidden>● <span id="record-label">REC</span> <span id="remain"></span></div>
       </div>
+      <div id="layer-tools" class="row layer-tools" role="group" aria-label="선택한 요소 겹침 순서">
+        <span>겹침 순서</span>
+        <button type="button" id="send-backward" disabled>↓ 뒤로 보내기</button>
+        <button type="button" id="bring-forward" disabled>↑ 앞으로 보내기</button>
+      </div>
       <div class="row between canvas-meta"><span id="meta"></span><button type="button" id="enter-shoot" class="quiet">촬영하러 가기 ↗</button></div>
       <div class="row wrap source-tools">
         <button type="button" id="upload-video">↥ 영상 불러오기</button>

@@ -30,6 +30,7 @@ class EmojiManager {
     this.effect = new Effect();
     this.caption = new Caption();
     this.stickers = [];
+    this.layerOrder = [this.caption];
     this.editor = null;
     this.mode = 'edit';
     this.animation = 'pop';
@@ -78,6 +79,16 @@ class EmojiManager {
     }, host);
   }
 
+  // 문구와 스티커가 그려지는 순서를 유지하고 추가/삭제를 반영한다.
+  get layers() {
+    const current = [this.caption, ...this.stickers];
+    this.layerOrder = this.layerOrder.filter(item => current.includes(item));
+    for (const item of current) {
+      if (!this.layerOrder.includes(item)) this.layerOrder.push(item);
+    }
+    return this.layerOrder;
+  }
+
   // 매 프레임: 원본(source)을 그리고 → 효과를 입혀 캔버스에 옮기고 → 문구를 얹는다.
   draw(p) {
     if (!p || !this.source || !this.preview) return;
@@ -106,7 +117,7 @@ class EmojiManager {
     p.image(this.preview, 0, 0);
     const animating = this.motionPreview || (this.recorder.busy && this.recorder.purpose === 'export');
     const time = this.motionPreview ? ((performance.now() - this.previewStarted) / 1000) % this.recorder.duration : this.recorder.elapsed;
-    for (const item of [this.caption, ...this.stickers]) {
+    for (const item of this.layers) {
       const ctx = p.drawingContext;
       ctx.save();
       const center = item.getBounds(p);

@@ -49,7 +49,24 @@ class CanvasEditor {
   }
 
   get locked() { return this.manager.recorder.busy || this.manager.recorder.phase === 'done' || this.manager.mode === 'shoot' || this.manager.motionPreview; }
-  get items() { return [this.manager.caption, ...this.manager.stickers].filter(item => item instanceof ImageSticker || item.text.trim()); }
+  get items() { return this.manager.layers.filter(item => item instanceof ImageSticker || item.text.trim()); }
+
+  canReorder(direction) {
+    const items = this.items;
+    const index = items.indexOf(this.selected);
+    return !this.locked && index >= 0 && !!items[index + direction];
+  }
+
+  reorder(direction) {
+    if (!this.canReorder(direction)) return;
+    const items = this.items;
+    const neighbor = items[items.indexOf(this.selected) + direction];
+    const layers = this.manager.layers;
+    const from = layers.indexOf(this.selected), to = layers.indexOf(neighbor);
+    [layers[from], layers[to]] = [layers[to], layers[from]];
+    this.manager.drawComposition();
+    this.manager.onChange();
+  }
 
   select(item) {
     this.selected = item;

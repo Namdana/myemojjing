@@ -98,6 +98,8 @@ $('#font-file').onchange=async event=>{
 for(const position of ['top','bottom']) $(`#pos-${position}`).onclick=()=>{caption.position=position;caption.x=caption.y=null;emoji.editor?.select(caption);refreshCanvas();};
 $('#select-caption').onclick=()=>emoji.editor?.select(caption);
 $('#delete-element').onclick=()=>{emoji.editor?.remove();refreshCanvas();};
+$('#send-backward').onclick=()=>emoji.editor?.reorder(-1);
+$('#bring-forward').onclick=()=>emoji.editor?.reorder(1);
 $('#custom-color').oninput=event=>setColor(event.target.value);
 $('#gradient').onchange=event=>{caption.gradient=event.target.checked;refreshCanvas();};
 $('#gradient-end').oninput=event=>{caption.gradientEnd=event.target.value;refreshCanvas();};
@@ -164,6 +166,9 @@ function render() {
   $('#capture-hint').textContent=busy?(recorder.purpose==='capture'?'지금, 마음껏 표현해요.':'움직임을 영상에 담는 중…'):shoot?'준비되면 눌러주세요.':'이대로 마음에 들어요?';
   $('#capture-meta').textContent=shoot?`3초 준비 + ${duration}초 촬영`:`${duration}초 동영상 만들기`;
   $('#controls').disabled=lock||shoot;$('#delete-element').disabled=!emoji.editor?.selected;
+  show('#layer-tools',!shoot&&!done);
+  $('#send-backward').disabled=!emoji.editor?.canReorder(-1);
+  $('#bring-forward').disabled=!emoji.editor?.canReorder(1);
   $('#preview-motion').textContent=emoji.motionPreview?'Ⅱ 미리보기 정지':'▷ 미리보기';
   mark('#durations',duration);mark('#effects',effect.type);mark('#presets',caption.text);mark('#colors',caption.color);mark('#animations',emoji.animation);
   if($('#caption').value!==caption.text)$('#caption').value=caption.text;
