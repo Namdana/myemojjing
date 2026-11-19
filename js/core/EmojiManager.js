@@ -84,8 +84,7 @@ class EmojiManager {
     this.source.background('#191b18');
     if (this.camera.on) this.camera.draw(this.source);
 
-    if (this.mode === 'shoot') this.preview.image(this.source, 0, 0);
-    else this.effect.draw(this.preview, this.source);
+    this.effect.draw(this.preview, this.source);
     this.drawComposition();
   }
 
@@ -105,33 +104,31 @@ class EmojiManager {
     const density = exporting ? 1 : this.previewDensity;
     if (p.pixelDensity() !== density) p.pixelDensity(density);
     p.image(this.preview, 0, 0);
-    if (this.mode !== 'shoot') {
-      const animating = this.motionPreview || (this.recorder.busy && this.recorder.purpose === 'export');
-      const time = this.motionPreview ? ((performance.now() - this.previewStarted) / 1000) % this.recorder.duration : this.recorder.elapsed;
-      for (const item of [this.caption, ...this.stickers]) {
-        const ctx = p.drawingContext;
-        ctx.save();
-        if (animating) {
-          const b = item.getBounds(p);
-          const progress = Math.min(1, time / this.recorder.duration);
-          const edge = Math.min(0.25, this.recorder.duration / 4);
-          const fadeIn = ['in', 'both'].includes(this.fade) ? Math.min(1, time / edge) : 1;
-          const fadeOut = ['out', 'both'].includes(this.fade) ? Math.min(1, (this.recorder.duration - time) / edge) : 1;
-          ctx.globalAlpha = Math.max(0, Math.min(fadeIn, fadeOut));
-          ctx.translate(b.x, b.y);
-          if (this.animation === 'pop') {
-            const t = Math.min(1, time / 0.4);
-            const scale = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
-            ctx.scale(Math.max(.01, scale), Math.max(.01, scale));
-          }
-          if (this.animation === 'float') ctx.translate(0, Math.sin(progress * Math.PI * 4) * 12);
-          if (this.animation === 'shake') ctx.rotate(Math.sin(progress * Math.PI * 12) * .08);
-          if (this.animation === 'spin') ctx.rotate(progress * Math.PI * 2);
-          ctx.translate(-b.x, -b.y);
+    const animating = this.motionPreview || (this.recorder.busy && this.recorder.purpose === 'export');
+    const time = this.motionPreview ? ((performance.now() - this.previewStarted) / 1000) % this.recorder.duration : this.recorder.elapsed;
+    for (const item of [this.caption, ...this.stickers]) {
+      const ctx = p.drawingContext;
+      ctx.save();
+      if (animating) {
+        const b = item.getBounds(p);
+        const progress = Math.min(1, time / this.recorder.duration);
+        const edge = Math.min(0.25, this.recorder.duration / 4);
+        const fadeIn = ['in', 'both'].includes(this.fade) ? Math.min(1, time / edge) : 1;
+        const fadeOut = ['out', 'both'].includes(this.fade) ? Math.min(1, (this.recorder.duration - time) / edge) : 1;
+        ctx.globalAlpha = Math.max(0, Math.min(fadeIn, fadeOut));
+        ctx.translate(b.x, b.y);
+        if (this.animation === 'pop') {
+          const t = Math.min(1, time / 0.4);
+          const scale = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
+          ctx.scale(Math.max(.01, scale), Math.max(.01, scale));
         }
-        item.draw(p);
-        ctx.restore();
+        if (this.animation === 'float') ctx.translate(0, Math.sin(progress * Math.PI * 4) * 12);
+        if (this.animation === 'shake') ctx.rotate(Math.sin(progress * Math.PI * 12) * .08);
+        if (this.animation === 'spin') ctx.rotate(progress * Math.PI * 2);
+        ctx.translate(-b.x, -b.y);
       }
+      item.draw(p);
+      ctx.restore();
     }
     this.editor?.update();
   }
@@ -160,7 +157,9 @@ class EmojiManager {
     if (!this.camera.on) return;   // 찍을 대상이 없음
     this.error = '';
     this.motionPreview = false;
-    this.recorder.start(this.p.canvas, this.mode === 'shoot' ? 'capture' : 'export');
+    // 촬영 화면에는 꾸밈을 보여주되 원본만 녹화해, 촬영 후에도 요소를 따로 편집한다.
+    const shooting = this.mode === 'shoot';
+    this.recorder.start(shooting ? this.source.canvas : this.p.canvas, shooting ? 'capture' : 'export');
   }
 
   setError(message) {
