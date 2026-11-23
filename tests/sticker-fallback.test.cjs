@@ -1,0 +1,31 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+function setup(){
+  const context=vm.createContext({console,window:{location:{protocol:'file:'}},performance});
+  vm.runInContext(`class ImageSticker {constructor(image){this.image=image;this.width=140;this.height=40;}draw(){this.fixedDraws=(this.fixedDraws||0)+1;}getBounds(){return {x:240,y:190,width:140,height:40};}}`,context);
+  vm.runInContext(fs.readFileSync('js/core/FaceTracker.js','utf8')+'\nglobalThis.FaceTracker=FaceTracker;',context);
+  vm.runInContext(fs.readFileSync('js/core/ModelSticker.js','utf8')+'\nglobalThis.FaceGlassesSticker=FaceGlassesSticker;globalThis.GlassesRenderer=GlassesRenderer;',context);
+  return context;
+}
+test('file execution reports the actionable local app address without loading ml5',async()=>{
+  const {FaceTracker}=setup();const tracker=new FaceTracker();
+  assert.equal(await tracker.load(),null);assert.equal(tracker.status,'error');
+  assert.match(tracker.error,/ファイル|파일/);assert.match(tracker.error,/MyEmoji 실행.command/);
+});
+test('selected sunglasses remain visible while tracking starts or fails',()=>{
+  const {FaceGlassesSticker}=setup();
+  for(const status of ['idle','loading','error']){
+    const manager={followFace:true,faceTracker:{status,pose:null}};
+    const sticker=new FaceGlassesSticker({},manager);sticker.draw({});assert.equal(sticker.fixedDraws,1,status);
+  }
+});
+test('normal loss of a tracked face hides the glasses instead of drawing a floating pair',()=>{
+  const {FaceGlassesSticker}=setup();const sticker=new FaceGlassesSticker({},{followFace:true,faceTracker:{status:'searching',pose:null}});
+  sticker.draw({});assert.equal(sticker.fixedDraws,undefined);
+});
+test('file execution skips the unsupported 3D fetch path',async()=>{
+  const {GlassesRenderer}=setup();const renderer=new GlassesRenderer({},()=>{});
+  await renderer.load();assert.equal(renderer.ready,false);assert.equal(renderer.failed,true);
+});

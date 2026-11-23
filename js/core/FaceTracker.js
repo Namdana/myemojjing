@@ -1,0 +1,159 @@
+// ml5.js FaceMesh predictions use the original video coordinates (no double mirroring).
+class FaceTracker {
+  constructor(onChange = () => {}) {
+    this.onChange = onChange;
+    this.model = null;
+    this.loading = null;
+    this.status = 'idle';
+    this.pose = null;
+    this.video = null;
+    this.mirror = false;
+    this.lastSeen = 0;
+    this.inFlight = false;
+    this.inference = null;
+    this.generation = 0;
+    this.error = '';
+  }
+
+  setStatus(status) {
+    if (this.status === status) return;
+    this.status = status;
+    this.onChange();
+  }
+
+  async load() {
+    if (window.location?.protocol === 'file:') {
+      this.error = '파일로 직접 열어 추적 모델을 읽을 수 없어요. GitHub Pages 주소 또는 개발용 MyEmoji 실행.command로 실행해 주세요. 선글라스는 고정 표시합니다.';
+      this.setStatus('error');
+      return null;
+    }
+    if (this.model) return this.model;
+    if (!this.loading) {
+      this.setStatus('loading');
+      this.loading = (async () => {
+        if (!window.ml5) throw new Error('얼굴 추적 라이브러리를 불러오지 못했어요. 새로고침해 주세요.');
+        // Accelerated CPU inference without competing with the p5 WebGL renderer.
+        let accelerated = ml5.tf.getBackend() === 'wasm';
+        if (!accelerated && window.tf?.wasm) {
+          try {
+            window.tf.wasm.setWasmPaths(new URL('js/lib/tfjs-wasm/', document.baseURI).href);
+            window.tf.wasm.setThreadsCount(1); // Works on Pages without isolation headers.
+            accelerated = await ml5.tf.setBackend('wasm');
+          } catch (error) { console.warn('WASM 초기화 실패, CPU로 처리합니다:', error); }
+        }
+        if (!accelerated) await ml5.tf.setBackend('cpu');
+        await ml5.tf.ready();
+        const detector = ml5.faceMesh({
+          runtime: 'tfjs', maxFaces: 1, refineLandmarks: false, flipHorizontal: false,
+          detectorModelUrl: 'assets/models/face-detector/model.json',
+          landmarkModelUrl: 'assets/models/face-mesh/model.json',
+        });
+        await detector.ready;
+        this.model = detector;
+        this.error = '';
+        this.setStatus('searching');
+        return detector;
+      })().catch(error => {
+        console.error('ml5 FaceMesh:', error);
+        this.error = '얼굴 추적 모델을 읽지 못했어요. 선글라스는 고정 표시합니다. GitHub Pages에서 모델 파일이 함께 올라갔는지 확인한 뒤 다시 시도해 주세요.';
+        this.setStatus('error');
+        return null;
+      }).finally(() => { this.loading = null; });
+    }
+    return this.loading;
+  }
+
+  reset(video = null, mirror = false) {
+    this.generation++;
+    this.video = video;
+    this.mirror = mirror;
+    this.pose = null;
+    this.lastSeen = 0;
+  }
+
+  tick(camera, active) {
+    const video = active && camera.on && !camera.busy ? camera.video : null;
+    if (video !== this.video || camera.mirror !== this.mirror) this.reset(video, camera.mirror);
+    if (!video) { if (!this.loading) this.setStatus('idle'); return; }
+    if (this.error) return;
+    if (!this.model) { this.load(); return; }
+    const now = performance.now();
+    if (this.lastSeen && now - this.lastSeen > (this.inFlight ? 1000 : 300)) this.pose = null;
+    if (this.inFlight || document.hidden) return;
+    const inferenceStarted = now;
+    // FaceMesh's image-size calculator reads width/height, not videoWidth/videoHeight.
+    // Hidden Camera.makeVideo() elements otherwise have width=height=0.
+    video.width = video.videoWidth;
+    video.height = video.videoHeight;
+    const generation = this.generation;
+    this.inFlight = true;
+    this.inference = this.model.detect(video).then(faces => {
+      if (generation !== this.generation) return;
+      const next = FaceTracker.poseFromLandmarks(faces[0]?.keypoints, video.videoWidth, video.videoHeight, this.mirror);
+      if (next) {
+        this.pose = next;
+        this.lastSeen = performance.now();
+        this.setStatus('tracking');
+      } else {
+        this.pose = null;
+        this.setStatus('searching');
+      }
+    }).catch(error => {
+      if (generation !== this.generation) return;
+      console.error('얼굴 추적 중단:', error);
+      this.pose = null;
+      this.error = '얼굴 추적이 중단됐어요. 다시 시도를 눌러 주세요.';
+      this.setStatus('error');
+    }).finally(() => { this.lastInferenceMs = performance.now() - inferenceStarted; this.inFlight = false; });
+  }
+
+  async prepare(camera) {
+    await this.load();
+    if (!this.model || !camera.on) return;
+    await this.inference;
+    this.reset();
+    this.tick(camera, true);
+    await this.inference;
+  }
+
+  retry() {
+    this.error = '';
+    this.reset();
+    this.setStatus('idle');
+  }
+
+  static normalize(v) {
+    const length = Math.hypot(...v);
+    return length > 1e-6 ? v.map(n => n / length) : null;
+  }
+  static cross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+  static basis(x, down) {
+    const right = this.normalize(x);
+    if (!right) return null;
+    const front = this.normalize(this.cross(right, down));
+    if (!front) return null;
+    return { right, down: this.cross(front, right), front };
+  }
+  static poseFromLandmarks(points, videoWidth, videoHeight, mirror, size = 480) {
+    if (!points || !videoWidth || !videoHeight) return null;
+    const scale = Math.max(size / videoWidth, size / videoHeight);
+    const point = i => {
+      const p = points[i];
+      if (!p || ![p.x, p.y, p.z].every(Number.isFinite)) return null;
+      const x = (p.x - videoWidth / 2) * scale + size / 2;
+      return [mirror ? size - x : x, (p.y - videoHeight / 2) * scale + size / 2, -p.z * scale];
+    };
+    const eyeA = [point(33), point(133)], eyeB = [point(263), point(362)];
+    const forehead = point(10), chin = point(152);
+    if ([...eyeA, ...eyeB, forehead, chin].some(p => !p)) return null;
+    const average = pair => pair[0].map((n, i) => (n + pair[1][i]) / 2);
+    let left = average(eyeA), right = average(eyeB);
+    if (left[0] > right[0]) [left, right] = [right, left];
+    const across = right.map((n, i) => n - left[i]);
+    const distance = Math.hypot(...across);
+    if (distance < 8 || distance > size) return null;
+    const axes = this.basis(across, chin.map((n, i) => n - forehead[i]));
+    if (!axes || axes.front[2] < .12) return null;
+    return { x: (left[0]+right[0])/2, y: (left[1]+right[1])/2, width: distance * 2.3, ...axes };
+  }
+}

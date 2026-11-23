@@ -45,15 +45,22 @@ for (const symbol of ['😀','😂','😍','😎','🔥','❤️','✨','👍'])
 });
 for (const [index,asset] of STICKER_LIBRARY.entries()) {
   const b=document.createElement('button');b.type='button';b.className='gallery-sticker';
-  const img=document.createElement('img');img.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(asset.svg)}`;img.alt='';
+  const img=document.createElement('img');
+  if(asset.faceTracking){
+    img.alt='선글라스 불러오는 중';
+    getLibraryStickerImage(index).then(image=>{img.src=image.src;img.alt='';}).catch(()=>{img.alt='선글라스 · 눌러서 다시 시도';});
+  }else {img.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(asset.svg)}`;img.alt='';}
   const label=document.createElement('span');label.textContent=asset.name;b.append(img,label);
   b.onclick=()=>addLibrarySticker(index);$('#custom-stickers').append(b);
 }
 async function addLibrarySticker(index) {
   if (locked() || loadingSticker) return;
   loadingSticker=true;
-  try { const sticker=await makeLibrarySticker(index); if (locked()) return; emoji.stickers.push(sticker);emoji.editor?.select(sticker);refreshCanvas(); }
-  catch {emoji.setError('스티커를 불러오지 못했어요. 다시 시도해 주세요.');}
+  try { const sticker=await makeLibrarySticker(index); if (locked()) return; emoji.stickers.push(sticker);emoji.editor?.select(sticker);
+    const thumbnail=$('#custom-stickers').children[index]?.querySelector('img');
+    if(thumbnail){thumbnail.src=sticker.image.src;thumbnail.alt='';}
+    emoji.setError('');refreshCanvas(); }
+  catch(error){console.error('스티커 추가 실패:',error);emoji.setError(error.message||'스티커를 불러오지 못했어요. 다시 시도해 주세요.');}
   finally {loadingSticker=false;}
 }
 
@@ -69,7 +76,7 @@ $('#camera-off').onclick=()=>emoji.stopCamera();
 $('#mirror').onclick=()=>{camera.mirror=!camera.mirror;emoji.draw(emoji.p);render();};
 $('#shutter').onclick=()=>emoji.capture();
 $('#cancel').onclick=()=>recorder.cancel();
-$('#retake').onclick=()=>{ $('#result-video').pause();recorder.reset();setMode('edit'); };
+$('#retake').onclick=()=>{ recorder.reset();setMode('edit'); };
 $('#upload-video').onclick=()=>$('#video-file').click();
 $('#video-file').onchange=async event=>{
   const file=event.target.files[0];event.target.value='';if(!file||locked())return;
@@ -117,9 +124,11 @@ $('#image-file').onchange=async event=>{
     catch {emoji.setError('이미지를 열지 못했어요. 다른 파일을 선택해 주세요.');}finally{URL.revokeObjectURL(url);}
   }
 };
+$('#face-follow').onchange=event=>{emoji.followFace=event.target.checked;emoji.faceTracker.reset();refreshCanvas();};
+$('#face-retry').onclick=()=>{emoji.faceTracker.retry();refreshCanvas();};
 $('#sticker-example').onclick=async()=>{
   if(locked())return;
-  const glasses=await makeLibrarySticker(0);const sparkles=await makeLibrarySticker(2);
+  const glasses=await makeLibrarySticker(0);const sparkles=await makeLibrarySticker(3);
   if(locked())return;
   glasses.y=190;sparkles.x=370;sparkles.y=110;sparkles.scale=.65;
   emoji.stickers.push(glasses,sparkles);caption.text='오늘 폼 미쳤다';caption.position='bottom';caption.x=caption.y=null;
@@ -133,8 +142,8 @@ $('#share-video').onclick=async()=>{
   const file=new File([recorder.blob],`myemoji.${recorder.extension}`,{type:recorder.blob.type});
   try {
     if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'나의 MyEmoji'});$('#share-status').textContent='공유 창으로 전달했어요.';}
-    else $('#share-status').textContent='이 브라우저는 파일 공유를 지원하지 않아요. 동영상을 저장해 첨부해 주세요.';
-  }catch(error){$('#share-status').textContent=error.name==='AbortError'?'공유를 취소했어요.':'공유하지 못했어요. 동영상을 저장해 주세요.';}
+    else $('#share-status').textContent='이 브라우저는 파일 공유를 지원하지 않아요. GIF를 저장해 첨부해 주세요.';
+  }catch(error){$('#share-status').textContent=error.name==='AbortError'?'공유를 취소했어요.':'공유하지 못했어요. GIF를 저장해 주세요.';}
 };
 $('#error-close').onclick=()=>emoji.setError('');
 $('#help-open').onclick=()=>$('#help').showModal();
@@ -144,6 +153,12 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&recorder.b
 
 function render() {
   const {phase,busy,duration,progress}=recorder;
+  const hasGlasses=emoji.stickers.some(item=>item.isFaceGlasses);
+  const tracker=emoji.faceTracker;
+  $('#face-follow').checked=emoji.followFace;
+  const trackingMessages={idle:'카메라를 켜거나 영상을 불러오면 눈 위치를 찾아요.',loading:'얼굴 추적을 준비하는 중… 선글라스는 우선 고정 표시해요.',searching:'얼굴을 찾는 중… 얼굴이 보이지 않으면 선글라스가 숨겨져요.',tracking:emoji.glassesRenderer?.failed?'눈 위치를 따라가는 중 · 이미지 모드':'눈 위치와 고개 방향을 따라가는 중',error:tracker.error};
+  $('#face-status').textContent=!hasGlasses?'3D 오렌지 선글라스를 선택하면 눈을 따라가요.':!emoji.followFace?'직접 편집 모드 · 선글라스를 드래그해 옮기고 크기를 조절하세요.':trackingMessages[tracker.status];
+  show('#face-retry',hasGlasses&&emoji.followFace&&tracker.status==='error'&&location.protocol!=='file:');
   const done=phase==='done',shoot=emoji.mode==='shoot',lock=busy||done,sourceBusy=camera.busy;
   document.body.classList.toggle('shoot-mode',shoot);
   $('#export-open').classList.toggle('active',done);
@@ -152,8 +167,8 @@ function render() {
   show('#enter-shoot',!shoot&&!done);
   $('#stage-label').textContent=done?'YOUR REACTION IS READY':phase==='countdown'?'READY, SET…':busy?(recorder.purpose==='capture'?'RECORDING YOUR FACE':'MAKING YOUR REACTION'):shoot?'CAMERA STUDIO':camera.on?'YOUR CANVAS · LIVE':'YOUR CANVAS';
   show('#error',!!emoji.error);$('#error-text').textContent=emoji.error;
-  show('#invite',!camera.on&&!busy&&!done);show('#countdown',phase==='countdown');show('#encoding',phase==='encoding');show('#rec-pill',phase==='recording');show('#result-video',done);
-  $('#count').textContent=recorder.count;$('#remain').textContent=`${Math.max(0,duration*(1-progress/100)).toFixed(1)}s`;
+  show('#invite',!camera.on&&!busy&&!done);show('#countdown',phase==='countdown');show('#encoding',phase==='encoding');show('#rec-pill',phase==='recording');show('#result-gif',done);
+  $('#count').textContent=recorder.count;$('#remain').textContent=`${Math.max(0,duration-recorder.elapsed).toFixed(1)}s`;
   $('#record-label').textContent=recorder.purpose==='capture'?'REC':'EXPORT';
   $('#camera-on').disabled=sourceBusy;$('#camera-on').textContent=sourceBusy?'연결 중…':'카메라 켜기 ↗';
   for(const id of ['#upload-video','#switch-camera','#camera-off','#mirror'])$(id).disabled=lock||sourceBusy;
@@ -162,9 +177,9 @@ function render() {
   show('#capture-progress',busy);$('#capture-progress').value=progress;
   show('#capture-idle',!done);show('#capture-done',done);show('#cancel',busy);show('#shoot-done',shoot&&!busy);
   $('#shutter').disabled=busy||sourceBusy||!camera.on;$('#shutter').textContent=shoot?'●':'↗';
-  $('#shutter').setAttribute('aria-label',shoot?'촬영 시작':'편집한 동영상 만들기');
-  $('#capture-hint').textContent=busy?(recorder.purpose==='capture'?'지금, 마음껏 표현해요.':'움직임을 영상에 담는 중…'):shoot?'준비되면 눌러주세요.':'이대로 마음에 들어요?';
-  $('#capture-meta').textContent=shoot?`3초 준비 + ${duration}초 촬영`:`${duration}초 동영상 만들기`;
+  $('#shutter').setAttribute('aria-label',shoot?'촬영 시작':'편집한 GIF 만들기');
+  $('#capture-hint').textContent=busy?(recorder.purpose==='capture'?'지금, 마음껏 표현해요.':'움직임을 GIF에 담는 중…'):shoot?'준비되면 눌러주세요.':'이대로 마음에 들어요?';
+  $('#capture-meta').textContent=shoot?`3초 준비 + ${duration}초 촬영`:`${duration}초 GIF 만들기`;
   $('#controls').disabled=lock||shoot;$('#delete-element').disabled=!emoji.editor?.selected;
   show('#layer-tools',!shoot&&!done);
   $('#send-backward').disabled=!emoji.editor?.canReorder(-1);
@@ -181,9 +196,9 @@ function render() {
   $('#export-spec').textContent=`${duration}초 · ${ANIMATIONS.find(([v])=>v===emoji.animation)[1]} · ${EFFECTS.find(([v])=>v===effect.type)[1]}`;
   $('#make-video').disabled=!camera.on||busy||sourceBusy;show('#make-video',!done);show('#export-download',done);show('#share-video',done);
   if(done){
-    if($('#result-video').src!==recorder.result){$('#result-video').src=recorder.result;$('#result-video').play().catch(()=>{});}
+    if($('#result-gif').getAttribute('src')!==recorder.result)$('#result-gif').src=recorder.result;
     for(const id of ['#download','#export-download']){$(id).href=recorder.result;$(id).download=`myemoji.${recorder.extension}`;}
-  }else if($('#result-video').hasAttribute('src')){$('#result-video').pause();$('#result-video').removeAttribute('src');$('#result-video').load();}
+  }else if($('#result-gif').hasAttribute('src'))$('#result-gif').removeAttribute('src');
   emoji.editor?.update();
 }
 emoji.onChange=render;

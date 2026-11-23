@@ -4,10 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>MyEmoji — 오늘의 리액션 스튜디오</title>
-  <meta name="description" content="촬영하고, 꾸미고, 움직이는 리액션으로. 나만의 동영상 이모티콘 스튜디오.">
+  <meta name="description" content="촬영하고, 꾸미고, 움직이는 리액션으로. 나만의 GIF 이모티콘 스튜디오.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <aside id="local-file-notice" class="local-file-notice" role="alert" hidden>
+    <strong>얼굴 추적은 GitHub Pages 주소에서 실행해 주세요.</strong>
+    <p>파일을 직접 열면 브라우저가 추적 모델을 읽지 못해요. 과제는 GitHub Pages에서 그대로 실행할 수 있고, 별도 백엔드는 필요 없어요. 로컬에서 확인하려면 <b>MyEmoji 실행.command</b>를 이용하세요.</p>
+    <a class="button primary" href="https://namdana.github.io/myemojjing/">GitHub Pages 열기 ↗</a>
+    <a class="button" href="http://127.0.0.1:8765/">개발용 로컬 미리보기 ↗</a>
+  </aside>
+  <script>if (location.protocol === 'file:') document.getElementById('local-file-notice').hidden = false;</script>
   <header class="site-header">
     <a href="./" class="wordmark">MyEmoji<span class="logo-dot"></span></a>
     <span class="note">YOUR EXPRESSION, ON REPEAT.</span>
@@ -20,20 +27,20 @@
   <div class="workflow" aria-label="작업 도구">
     <button type="button" id="export-open">내보내기 <span>↗</span></button>
   </div>
-  <main class="workspace" aria-label="동영상 리액션 스튜디오">
+  <main class="workspace" aria-label="GIF 리액션 스튜디오">
     <section class="camera-panel">
       <div class="row between stage-heading"><span class="live-label" id="stage-label">YOUR CANVAS</span><span>1:1 · 480 × 480</span></div>
       <p id="error" role="alert" class="row between" hidden><span id="error-text"></span><button type="button" id="error-close" aria-label="오류 닫기">✕</button></p>
       <div class="stage">
         <div id="stage-host"></div>
-        <video id="result-video" playsinline muted autoplay loop hidden aria-label="완성된 동영상"></video>
+        <img id="result-gif" hidden alt="완성된 GIF 리액션">
         <div id="invite" class="overlay">
           <span class="invite-icon">☺</span><h2>오늘의 표정, 준비됐나요?</h2>
           <p>카메라를 켜거나 영상을 불러와 시작하세요.</p>
           <button type="button" id="camera-on">카메라 켜기 ↗</button>
         </div>
         <div id="countdown" class="overlay clear" role="status" hidden><span id="count">3</span><p>가장 나다운 표정을 지어주세요.</p></div>
-        <div id="encoding" class="overlay" role="status" hidden><span class="loading-mark">✳</span><h2>영상을 준비하는 중</h2><p>잠시만 기다려 주세요.</p></div>
+        <div id="encoding" class="overlay" role="status" hidden><span class="loading-mark">✳</span><h2>GIF를 준비하는 중</h2><p>잠시만 기다려 주세요.</p></div>
         <div id="rec-pill" hidden>● <span id="record-label">REC</span> <span id="remain"></span></div>
       </div>
       <div id="layer-tools" class="row layer-tools" role="group" aria-label="선택한 요소 겹침 순서">
@@ -52,11 +59,11 @@
       <progress id="capture-progress" max="100" value="0" hidden></progress>
       <div id="capture-idle" class="row center capture-row">
         <span id="capture-hint">표정 하나면 충분해요.</span>
-        <button type="button" id="shutter" aria-label="촬영 또는 동영상 만들기">●</button>
+        <button type="button" id="shutter" aria-label="촬영 또는 GIF 만들기">●</button>
         <span id="capture-meta"></span>
       </div>
       <div id="capture-done" class="row center capture-row" hidden>
-        <button type="button" id="retake">↶ 편집으로</button><a id="download" class="button primary">↓ 동영상 저장</a>
+        <button type="button" id="retake">↶ 편집으로</button><a id="download" class="button primary">↓ GIF 저장</a>
       </div>
       <div class="row center"><button type="button" id="cancel" hidden>✕ 취소</button><button type="button" id="shoot-done" hidden>촬영 화면 나가기 ↗</button></div>
       <p class="stage-footnote">영상은 브라우저 안에서만 처리해요. 소리는 녹음하지 않아요.</p>
@@ -66,7 +73,7 @@
       <fieldset id="controls">
         <section class="duration-section">
           <div class="section-title"><h2>루프 길이</h2><span>짧고, 임팩트 있게.</span></div>
-          <div id="durations" class="row options" aria-label="동영상 길이"></div>
+          <div id="durations" class="row options" aria-label="GIF 길이"></div>
         </section>
         <section>
           <div class="section-title"><h2><i>01</i> 한마디 더하기</h2><span id="caption-count"></span></div>
@@ -85,6 +92,8 @@
         <section>
           <div class="section-title"><h2><i>02</i> 스티커 얹기</h2><span>DRAG & DROP</span></div>
           <div id="emoji-stickers" class="row wrap" aria-label="이모지 스티커"></div>
+          <div class="row wrap"><label class="check"><input type="checkbox" id="face-follow" checked> 선글라스 눈에 맞추기</label><button type="button" id="face-retry" class="compact" hidden>추적 다시 시도</button></div>
+          <p id="face-status" class="hint" role="status">3D 오렌지 선글라스를 선택하면 눈을 따라가요.</p>
           <div id="custom-stickers" class="sticker-gallery" aria-label="커스텀 스티커"></div>
           <div class="row wrap sticker-actions"><button type="button" id="upload-image">＋ PNG / 이미지</button><button type="button" id="delete-element" disabled>선택 삭제</button></div>
           <input type="file" id="image-file" accept="image/png,image/jpeg,image/webp" multiple hidden>
@@ -95,7 +104,7 @@
           <div class="section-title"><h2><i>03</i> 움직임 더하기</h2><button type="button" id="preview-motion" class="text-button">▷ 미리보기</button></div>
           <div id="animations" class="row wrap options"></div>
           <label class="field-label" for="fade">등장과 퇴장</label><select id="fade"><option value="both">부드럽게 등장 + 사라지기</option><option value="in">페이드인만</option><option value="out">페이드아웃만</option><option value="none">페이드 없음</option></select>
-          <p class="hint">글자와 스티커에 함께 적용돼요. 기본은 팝업 + 페이드예요.</p>
+          <p class="hint">글자와 일반 스티커에 적용돼요. 눈을 따라가는 선글라스는 얼굴 움직임을 유지해요.</p>
         </section>
         <section>
           <div class="section-title"><h2><i>04</i> 무드 고르기</h2><span>ONE MORE FEELING</span></div>
@@ -107,20 +116,25 @@
       <p class="editor-note">조금 이상해도 괜찮아요.<br>그게 나만의 리액션이니까. <span>✳</span></p>
     </aside>
   </main>
-  <section class="how"><strong>FROM FACE TO REACTION.</strong><span>01 촬영하거나 불러오고</span><span>02 나답게 꾸미고</span><span>03 동영상으로 저장하세요 ↗</span></section>
+  <section class="how"><strong>FROM FACE TO REACTION.</strong><span>01 촬영하거나 불러오고</span><span>02 나답게 꾸미고</span><span>03 GIF로 저장하세요 ↗</span></section>
   <footer class="row between"><span>© MyEmoji STUDIO</span><span>촬영부터 저장까지, 내 브라우저에서.</span><span>MADE TO EXPRESS ✳</span></footer>
   <dialog id="export-dialog" aria-labelledby="export-title">
     <button type="button" id="export-close" class="close" aria-label="닫기">✕</button>
-    <small>READY TO REACT?</small><h2 id="export-title">내 리액션, 밖으로.</h2><p>글자, 스티커, 필터와 움직임을 하나의 동영상으로 만들어요.</p>
-    <div class="export-spec"><strong>480 × 480 · 1:1</strong><span id="export-spec"></span><span>오디오 없음 · MP4 또는 WebM</span></div>
-    <button type="button" id="make-video" class="primary wide">동영상 만들기 ↗</button>
+    <small>READY TO REACT?</small><h2 id="export-title">내 리액션, 밖으로.</h2><p>글자, 스티커, 필터와 움직임을 하나의 GIF로 만들어요.</p>
+    <div class="export-spec"><strong>480 × 480 · 1:1</strong><span id="export-spec"></span><span>무한 반복 · GIF</span></div>
+    <button type="button" id="make-video" class="primary wide">GIF 만들기 ↗</button>
     <button type="button" id="share-video" class="wide" hidden>기기로 공유하기 ↗</button>
-    <a id="export-download" class="button primary wide" hidden>↓ 동영상 저장</a>
+    <a id="export-download" class="button primary wide" hidden>↓ GIF 저장</a>
     <p id="share-status" class="hint" role="status"></p>
-    <div class="integration"><div class="row between"><strong>Slack / Discord 자동 등록</strong><span class="pill">연결 필요</span></div><p>봇 연결과 스티커 형식 변환은 아직 준비 중이에요. 지금은 동영상을 저장하거나 기기 공유로 보내세요.</p></div>
+    <div class="integration"><div class="row between"><strong>Slack / Discord 자동 등록</strong><span class="pill">연결 필요</span></div><p>봇 연결과 스티커 형식 변환은 아직 준비 중이에요. 지금은 GIF를 저장하거나 기기 공유로 보내세요.</p></div>
   </dialog>
-  <dialog id="help" aria-labelledby="help-title"><button type="button" data-close class="close" aria-label="가이드 닫기">✕</button><small>A QUICK GUIDE</small><h2 id="help-title">짧은 표정이 나만의 리액션으로.</h2><ol><li>카메라를 켜서 바로 꾸미거나 영상을 불러오세요. 새로 찍으려면 ‘촬영하러 가기’를 누르세요.</li><li>글자, 색상, 스티커, 움직임과 필터를 고르세요.</li><li>캔버스에서 드래그해 이동하고 네 모서리로 크기를 바꾸세요. 선택 테두리의 빨간색 원형 핸들을 드래그하면 방향을 돌릴 수 있어요.</li><li>내보내기에서 동영상을 만든 뒤 저장하거나 공유하세요.</li></ol><p>짧은 업로드 영상은 반복 재생돼요. 모든 작업은 기기 안에서 처리되며 새로고침하면 사라져요.</p><p>입체 소품은 위치를 직접 맞추는 스티커예요. 얼굴 자동 추적과 ML 효과는 아직 구현하지 않았어요.</p><button type="button" data-close>만들러 가기 ↗</button></dialog>
+  <dialog id="help" aria-labelledby="help-title"><button type="button" data-close class="close" aria-label="가이드 닫기">✕</button><small>A QUICK GUIDE</small><h2 id="help-title">짧은 표정이 나만의 리액션으로.</h2><ol><li>카메라를 켜서 바로 꾸미거나 영상을 불러오세요. 새로 찍으려면 ‘촬영하러 가기’를 누르세요.</li><li>글자, 색상, 스티커, 움직임과 필터를 고르세요.</li><li>캔버스에서 드래그해 이동하고 네 모서리로 크기를 바꾸세요. 선택 테두리의 빨간색 원형 핸들을 드래그하면 방향을 돌릴 수 있어요.</li><li>내보내기에서 GIF를 만든 뒤 저장하거나 공유하세요.</li></ol><p>짧은 업로드 영상은 반복 재생돼요. 모든 작업은 기기 안에서 처리되며 새로고침하면 사라져요.</p><p>3D 오렌지 선글라스는 눈 위치와 고개 방향을 따라가요. 얼굴을 찾지 못하면 숨겨져요. ‘선글라스 눈에 맞추기’를 끄면 직접 위치를 편집할 수 있어요.</p><button type="button" data-close>만들러 가기 ↗</button></dialog>
   <script src="js/lib/p5.min.js"></script>
-  <script src="js/core/Camera.js"></script><script src="js/core/Effect.js"></script><script src="js/core/Caption.js"></script><script src="js/core/Recorder.js"></script><script src="js/core/CanvasEditor.js"></script><script src="js/core/EmojiManager.js"></script><script src="js/core/StickerLibrary.js"></script><script src="js/main.js"></script>
+  <script src="js/lib/gif.js"></script>
+  <script src="js/lib/ml5/ml5.min.js"></script>
+  <script>if (window.ml5) window.tf = Object.assign({}, ml5.tf);</script>
+  <script src="js/lib/tfjs-wasm/tf-backend-wasm.min.js"></script>
+  <script src="js/core/FaceTracker.js"></script>
+  <script src="js/core/Camera.js"></script><script src="js/core/Effect.js"></script><script src="js/core/Caption.js"></script><script src="js/core/Recorder.js"></script><script src="js/core/CanvasEditor.js"></script><script src="js/core/EmojiManager.js"></script><script src="js/core/ModelSticker.js"></script><script src="js/core/StickerLibrary.js"></script><script src="js/main.js"></script>
 </body>
 </html>

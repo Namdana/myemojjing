@@ -24,7 +24,7 @@ class CanvasEditor {
     rotate.title = '회전 · 드래그하거나 방향키로 5°씩 회전';
     rotate.setAttribute('aria-label', '선택한 요소 방향 회전');
     rotate.addEventListener('keydown', event => {
-      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) || this.locked || !this.selected) return;
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) || this.locked || !this.selected || this.selected.faceAttached) return;
       event.preventDefault();
       const direction = ['ArrowLeft', 'ArrowDown'].includes(event.key) ? -1 : 1;
       this.selected.rotation = (this.selected.rotation || 0) + direction * Math.PI / 36;
@@ -99,7 +99,7 @@ class CanvasEditor {
       });
     }
     this.select(item || null);
-    if (!item) return;
+    if (!item || item.faceAttached) return;
     event.preventDefault();
     this.layer.setPointerCapture(event.pointerId);
     const bounds = item.getBounds(this.manager.p);
@@ -154,7 +154,7 @@ class CanvasEditor {
 
   update() {
     this.layer.hidden = this.locked;
-    const visible = this.selected && this.items.includes(this.selected) && this.manager.p;
+    const visible = this.selected && !this.selected.faceAttached && this.items.includes(this.selected) && this.manager.p;
     this.box.hidden = !visible;
     if (!visible) return;
     const b = this.selected.getBounds(this.manager.p);

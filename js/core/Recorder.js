@@ -1,4 +1,4 @@
-// 캔버스를 소리 없는 동영상으로 저장한다. GIF 대신 브라우저 지원에 따라 MP4 / WebM.
+// 촬영 원본은 동영상으로 가져오고, 꾸민 최종 결과는 반복 재생 GIF로 저장한다.
 class Recorder {
   constructor() {
     this.phase = 'idle';
@@ -9,7 +9,7 @@ class Recorder {
     this.result = null;
     this.blob = null;
     this.resultSize = 0;
-    this.extension = 'webm';
+    this.extension = 'gif';
     this.purpose = 'export';
     this.runId = 0;
     this.native = null;
@@ -20,6 +20,7 @@ class Recorder {
     this.onError = () => {};
     this.onCapture = async () => {};
     this.beforeRecord = async () => {};
+    this.renderFrame = () => {};
   }
 
   get busy() { return ['countdown', 'recording', 'encoding'].includes(this.phase); }
@@ -27,7 +28,7 @@ class Recorder {
 
   start(canvas, purpose = 'export') {
     if (this.phase !== 'idle') return;
-    if (!window.MediaRecorder || !canvas.captureStream) {
+    if (purpose === 'capture' && (!window.MediaRecorder || !canvas.captureStream)) {
       this.onError('이 브라우저는 동영상 저장을 지원하지 않아요. 최신 Chrome 또는 Safari에서 열어 주세요.');
       return;
     }
@@ -51,6 +52,10 @@ class Recorder {
     try {
       await this.beforeRecord();
       if (id !== this.runId) return;
+      if (this.purpose === 'export') {
+        await this.recordGif(id, canvas);
+        return;
+      }
       const mimeType = ['video/mp4;codecs=avc1.42E01E', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/mp4', 'video/webm']
         .find(type => MediaRecorder.isTypeSupported(type));
       if (!mimeType) throw new Error('지원하는 동영상 저장 형식이 없어요. 최신 브라우저를 사용해 주세요.');
@@ -70,14 +75,9 @@ class Recorder {
         try {
           const blob = new Blob(chunks, { type: native.mimeType || mimeType });
           if (!blob.size) throw new Error('영상이 비어 있어요. 다시 촬영해 주세요.');
-          if (this.purpose === 'capture') {
-            this.update({ phase: 'encoding', progress: 100 });
-            await this.onCapture(blob);
-            if (id === this.runId) this.update({ phase: 'idle', progress: 0 });
-          } else {
-            if (this.result) URL.revokeObjectURL(this.result);
-            this.update({ phase: 'done', blob, result: URL.createObjectURL(blob), resultSize: blob.size, progress: 100, extension: blob.type.includes('mp4') ? 'mp4' : 'webm' });
-          }
+          this.update({ phase: 'encoding', progress: 100 });
+          await this.onCapture(blob);
+          if (id === this.runId) this.update({ phase: 'idle', progress: 0 });
         } catch (error) { if (id === this.runId) this.fail(error.message); }
       };
       this.update({ phase: 'recording', progress: 0 });
@@ -93,6 +93,46 @@ class Recorder {
       };
       requestAnimationFrame(tick);
     } catch (error) { if (id === this.runId) this.fail(error.message); }
+  }
+
+  async recordGif(id, canvas) {
+    const size = 480;
+    const fps = 15;
+    const durationMs = this.duration * 1000;
+    const frames = [];
+    const buffer = document.createElement('canvas');
+    buffer.width = buffer.height = size;
+    const context = buffer.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('GIF를 만들 수 없어요. 다시 시도해 주세요.');
+    this.update({ phase: 'recording', progress: 0 });
+    const start = performance.now();
+    await new Promise((resolve, reject) => {
+      const tick = now => {
+        if (id !== this.runId) { resolve(); return; }
+        try {
+          const elapsedMs = Math.min(now - start, durationMs);
+          this.elapsed = elapsedMs / 1000;
+          if (elapsedMs < durationMs && elapsedMs >= frames.length * 1000 / fps) {
+            this.renderFrame();
+            context.drawImage(canvas, 0, 0, size, size);
+            frames.push(context.getImageData(0, 0, size, size).data.buffer);
+          }
+          this.update({ progress: elapsedMs / durationMs * 50 });
+          if (elapsedMs >= durationMs) resolve();
+          else requestAnimationFrame(tick);
+        } catch (error) { reject(error); }
+      };
+      tick(start);
+    });
+    if (id !== this.runId) return;
+    this.update({ phase: 'encoding', progress: 50 });
+    const bytes = await encodeGif(frames, size, durationMs,
+      progress => { if (id === this.runId) this.update({ progress: 50 + progress / 2 }); },
+      () => id !== this.runId);
+    if (!bytes || id !== this.runId) return;
+    const blob = new Blob([bytes], { type: 'image/gif' });
+    if (this.result) URL.revokeObjectURL(this.result);
+    this.update({ phase: 'done', blob, result: URL.createObjectURL(blob), resultSize: blob.size, progress: 100, extension: 'gif' });
   }
 
   fail(message) { this.cancel(); this.onError(message); }

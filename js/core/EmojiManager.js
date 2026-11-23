@@ -21,7 +21,7 @@ class EmojiManager {
 
   constructor() {
     this.size = 480;
-    this.p = null;        // p5 인스턴스. 미리보기이자 동영상으로 저장하는 캔버스
+    this.p = null;        // p5 인스턴스. 미리보기이자 GIF로 저장하는 캔버스
     this.source = null;   // 효과를 입히기 전 원본(카메라 영상)이 그려지는 p5.Graphics
     this.preview = null;  // 효과 처리한 배경. 드래그할 때는 이 배경을 재사용한다.
 
@@ -32,6 +32,9 @@ class EmojiManager {
     this.stickers = [];
     this.layerOrder = [this.caption];
     this.editor = null;
+    this.followFace = true;
+    this.faceTracker = new FaceTracker(() => this.onChange());
+    this.glassesRenderer = null;
     this.mode = 'edit';
     this.animation = 'pop';
     this.fade = 'both';
@@ -47,8 +50,10 @@ class EmojiManager {
     this.recorder.onError = message => this.setError(message);
     this.recorder.beforeRecord = async () => {
       await this.camera.rewind();
+      if (this.followFace && this.stickers.some(item => item.isFaceGlasses)) await this.faceTracker.prepare(this.camera);
       this.draw(this.p);
     };
+    this.recorder.renderFrame = () => this.draw(this.p);
     this.recorder.onCapture = async blob => {
       await this.camera.loadFile(blob);
       this.mode = 'edit';
@@ -92,6 +97,12 @@ class EmojiManager {
   // 매 프레임: 원본(source)을 그리고 → 효과를 입혀 캔버스에 옮기고 → 문구를 얹는다.
   draw(p) {
     if (!p || !this.source || !this.preview) return;
+    const tracking = this.followFace && this.stickers.some(item => item.isFaceGlasses);
+    this.faceTracker.tick(this.camera, tracking);
+    if (tracking && this.camera.on && !this.glassesRenderer) {
+      this.glassesRenderer = new GlassesRenderer(p, () => this.onChange());
+      this.glassesRenderer.load();
+    }
     this.source.background('#191b18');
     if (this.camera.on) this.camera.draw(this.source);
 
@@ -104,7 +115,7 @@ class EmojiManager {
   get previewDensity() {
     // 브라우저 확대와 실제 표시 크기까지 반영해 글자를 다시 그린다.
     const displaySize = this.p?.canvas.clientWidth || this.size;
-    return Math.max(2, Math.ceil(displaySize * (window.devicePixelRatio || 1) / this.size));
+    return Math.max(1, Math.min(2, Math.ceil(displaySize * (window.devicePixelRatio || 1) / this.size)));
   }
 
   drawComposition() {
@@ -122,9 +133,9 @@ class EmojiManager {
       ctx.save();
       const center = item.getBounds(p);
       ctx.translate(center.x, center.y);
-      ctx.rotate(item.rotation || 0);
+      ctx.rotate(item.faceAttached ? 0 : item.rotation || 0);
       ctx.translate(-center.x, -center.y);
-      if (animating) {
+      if (animating && !item.faceAttached) {
         const b = item.getBounds(p);
         const progress = Math.min(1, time / this.recorder.duration);
         const edge = Math.min(0.25, this.recorder.duration / 4);
