@@ -1,8 +1,8 @@
-# FACE LOOP
+# MyEmoji
 
 내 얼굴에 문구와 스티커, 움직임을 더해 짧은 동영상 리액션을 만드는 웹 스튜디오입니다. 카메라를 보며 바로 꾸미거나, 촬영한 영상과 업로드한 영상을 편집할 수 있습니다.
 
-**바로 사용하기 → [FACE LOOP 열기](https://namdana.github.io/myemojjing/)**
+**바로 사용하기 → [MyEmoji 열기](https://namdana.github.io/myemojjing/)**
 
 HTML, CSS, 일반 JavaScript와 함께 제공되는 p5.js로 동작하는 동영상 리액션 프로토타입입니다. Node.js, npm, 빌드 과정은 사용하지 않습니다.
 

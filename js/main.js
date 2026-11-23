@@ -130,9 +130,9 @@ $('#export-close').onclick=()=>$('#export-dialog').close();
 $('#make-video').onclick=()=>{if(!camera.on)return;$('#export-dialog').close();if(emoji.mode==='shoot')setMode('edit');emoji.capture();};
 $('#share-video').onclick=async()=>{
   if(!recorder.blob)return;
-  const file=new File([recorder.blob],`face-loop.${recorder.extension}`,{type:recorder.blob.type});
+  const file=new File([recorder.blob],`myemoji.${recorder.extension}`,{type:recorder.blob.type});
   try {
-    if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'나의 FACE LOOP'});$('#share-status').textContent='공유 창으로 전달했어요.';}
+    if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'나의 MyEmoji'});$('#share-status').textContent='공유 창으로 전달했어요.';}
     else $('#share-status').textContent='이 브라우저는 파일 공유를 지원하지 않아요. 동영상을 저장해 첨부해 주세요.';
   }catch(error){$('#share-status').textContent=error.name==='AbortError'?'공유를 취소했어요.':'공유하지 못했어요. 동영상을 저장해 주세요.';}
 };
@@ -182,7 +182,7 @@ function render() {
   $('#make-video').disabled=!camera.on||busy||sourceBusy;show('#make-video',!done);show('#export-download',done);show('#share-video',done);
   if(done){
     if($('#result-video').src!==recorder.result){$('#result-video').src=recorder.result;$('#result-video').play().catch(()=>{});}
-    for(const id of ['#download','#export-download']){$(id).href=recorder.result;$(id).download=`face-loop.${recorder.extension}`;}
+    for(const id of ['#download','#export-download']){$(id).href=recorder.result;$(id).download=`myemoji.${recorder.extension}`;}
   }else if($('#result-video').hasAttribute('src')){$('#result-video').pause();$('#result-video').removeAttribute('src');$('#result-video').load();}
   emoji.editor?.update();
 }
