@@ -3,138 +3,239 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>MyEmoji — 오늘의 리액션 스튜디오</title>
-  <meta name="description" content="촬영하고, 꾸미고, 움직이는 리액션으로. 나만의 GIF 이모티콘 스튜디오.">
+  <title>MyEmojjing — 나만의 GIF 이모지 스튜디오</title>
+  <meta name="description" content="촬영하고, 꾸미고, 움직이는 리액션으로. 나만의 GIF 이모지 스튜디오.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&family=Montserrat:wght@700&family=Nanum+Myeongjo:wght@700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <aside id="local-file-notice" class="local-file-notice" role="alert" hidden>
     <strong>얼굴 추적은 GitHub Pages 주소에서 실행해 주세요.</strong>
-    <p>파일을 직접 열면 브라우저가 추적 모델을 읽지 못해요. 과제는 GitHub Pages에서 그대로 실행할 수 있고, 별도 백엔드는 필요 없어요. 로컬에서 확인하려면 <b>MyEmoji 실행.command</b>를 이용하세요.</p>
-    <a class="button primary" href="https://namdana.github.io/myemojjing/">GitHub Pages 열기 ↗</a>
-    <a class="button" href="http://127.0.0.1:8765/">개발용 로컬 미리보기 ↗</a>
+    <p>파일을 직접 열면 브라우저가 추적 모델을 읽지 못해요. 로컬에서 확인하려면 <b>MyEmoji 실행.command</b>를 이용하세요.</p>
+    <a class="notice-link" href="https://namdana.github.io/myemojjing/">GitHub Pages 열기 ↗</a>
+    <a class="notice-link" href="http://127.0.0.1:8765/">개발용 로컬 미리보기 ↗</a>
   </aside>
   <script>if (location.protocol === 'file:') document.getElementById('local-file-notice').hidden = false;</script>
-  <header class="site-header">
-    <a href="./" class="wordmark">MyEmoji<span class="logo-dot"></span></a>
-    <span class="note">YOUR EXPRESSION, ON REPEAT.</span>
-    <button type="button" id="help-open" class="quiet">이용 가이드 ↗</button>
-  </header>
-  <section class="intro">
-    <div><small>THE LITTLE REACTION STUDIO</small><h1>그 표정에,<br>한마디를 더해.</h1><p>찍고, 꾸미고, 움직이는 나만의 리액션으로.</p></div>
-    <div class="intro-mark" aria-hidden="true"><span>✳</span><small>100% YOU.</small></div>
-  </section>
-  <div class="workflow" aria-label="작업 도구">
-    <button type="button" id="export-open">내보내기 <span>↗</span></button>
-  </div>
-  <main class="workspace" aria-label="GIF 리액션 스튜디오">
-    <section class="camera-panel">
-      <div class="row between stage-heading"><span class="live-label" id="stage-label">YOUR CANVAS</span><span>1:1 · 480 × 480</span></div>
-      <p id="error" role="alert" class="row between" hidden><span id="error-text"></span><button type="button" id="error-close" aria-label="오류 닫기">✕</button></p>
-      <div class="stage">
-        <div id="stage-host"></div>
-        <img id="result-gif" hidden alt="완성된 GIF 리액션">
-        <div id="invite" class="overlay">
-          <span class="invite-icon">☺</span><h2>오늘의 표정, 준비됐나요?</h2>
-          <p>카메라를 켜거나 영상을 불러와 시작하세요.</p>
-          <button type="button" id="camera-on">카메라 켜기 ↗</button>
-        </div>
-        <div id="countdown" class="overlay clear" role="status" hidden><span id="count">3</span><p>가장 나다운 표정을 지어주세요.</p></div>
-        <div id="encoding" class="overlay" role="status" hidden><span class="loading-mark">✳</span><h2>GIF를 준비하는 중</h2><p>잠시만 기다려 주세요.</p></div>
-        <div id="rec-pill" hidden>● <span id="record-label">REC</span> <span id="remain"></span></div>
+
+  <div class="editor">
+    <!-- 왼쪽: 로고 + 도구 내비게이션 + 편집 패널 -->
+    <aside class="side" aria-label="편집 도구">
+      <a href="./" class="card logo-card">
+        <span class="logo-mark"><img src="assets/ui/logo-emoji.png" alt="" width="20" height="20"></span>
+        <span class="logo-text">MyEmojjing</span>
+      </a>
+      <div class="side-body">
+        <nav class="card nav" aria-label="도구">
+          <button type="button" class="nav-item" data-panel="text" aria-controls="panel-text"><img src="assets/ui/icons/nav-text.svg" alt="" width="32" height="32"><span>텍스트</span></button>
+          <button type="button" class="nav-item" data-panel="sticker" aria-controls="panel-sticker"><img src="assets/ui/icons/nav-sticker.svg" alt="" width="32" height="32"><span>스티커</span></button>
+          <button type="button" class="nav-item" data-panel="effect" aria-controls="panel-effect"><img src="assets/ui/icons/nav-effect.svg" alt="" width="32" height="32"><span>효과</span></button>
+          <button type="button" class="nav-item" data-panel="filter" aria-controls="panel-filter"><img src="assets/ui/icons/nav-filter.svg" alt="" width="32" height="32"><span>필터</span></button>
+          <button type="button" class="nav-item" data-panel="upload" aria-controls="panel-upload"><img src="assets/ui/icons/nav-upload.svg" alt="" width="32" height="32"><span>업로드</span></button>
+        </nav>
+
+        <fieldset id="controls" class="panels">
+          <!-- 텍스트 -->
+          <section class="card panel" id="panel-text" data-panel="text" hidden>
+            <header class="panel-header"><h2>텍스트</h2><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+            <section class="panel-section">
+              <h3>추천 문구</h3>
+              <div id="presets" class="chips"></div>
+            </section>
+            <section class="panel-section">
+              <h3><label for="caption">문구</label></h3>
+              <textarea id="caption" class="textarea" maxlength="60" rows="2" placeholder="아이찡입니다~!&#10;아이찡이에여~"></textarea>
+            </section>
+            <section class="panel-section">
+              <h3>폰트</h3>
+              <div id="fonts" class="font-grid"></div>
+              <input type="file" id="font-file" accept=".ttf,.otf,.woff,.woff2" hidden>
+              <p id="font-status" class="hint" role="status" hidden></p>
+            </section>
+            <section class="panel-section">
+              <h3>텍스트 컬러</h3>
+              <div id="colors" class="swatches"></div>
+            </section>
+          </section>
+
+          <!-- 스티커 -->
+          <section class="card panel panel-wide" id="panel-sticker" data-panel="sticker" hidden>
+            <header class="panel-header"><h2>스티커</h2><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+            <section class="panel-section sticker-browser">
+              <h3>카테고리</h3>
+              <div id="sticker-categories" class="categories" role="tablist" aria-label="스티커 카테고리"></div>
+              <div id="sticker-grid" class="sticker-grid"></div>
+              <div class="face-tools" id="face-tools" hidden>
+                <label class="check"><input type="checkbox" id="face-follow" checked> 선글라스 눈에 맞추기</label>
+                <button type="button" id="face-retry" class="text-button" hidden>추적 다시 시도</button>
+                <p id="face-status" class="hint" role="status"></p>
+              </div>
+            </section>
+            <section class="panel-section">
+              <h3>내 스티커</h3>
+              <div id="my-stickers" class="sticker-grid my-stickers" hidden></div>
+              <button type="button" id="upload-image" class="dropzone">
+                <span class="dropzone-main"><img src="assets/ui/icons/upload.svg" alt="" width="24" height="24"><strong>이미지 업로드</strong></span>
+                <small>PNG, JPG, WebP 파일 · 최대 10MB</small>
+              </button>
+              <input type="file" id="image-file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+            </section>
+          </section>
+
+          <!-- 효과 -->
+          <section class="card panel" id="panel-effect" data-panel="effect" hidden>
+            <header class="panel-header"><h2>효과</h2><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+            <section class="panel-section">
+              <h3>움직임 효과</h3>
+              <div id="animations" class="effect-grid"></div>
+            </section>
+            <section class="panel-section">
+              <h3>등장 효과</h3>
+              <div id="fades" class="effect-grid"></div>
+            </section>
+            <p class="hint">고르면 캔버스에서 한 번 미리 보여드려요. 눈을 따라가는 선글라스는 얼굴 움직임을 유지해요.</p>
+          </section>
+
+          <!-- 필터 -->
+          <section class="card panel" id="panel-filter" data-panel="filter" hidden>
+            <header class="panel-header"><h2>필터</h2><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+            <section class="panel-section">
+              <h3>필터</h3>
+              <label class="strength" id="strength">
+                <span class="strength-label">강도</span>
+                <input id="intensity" type="range" min="0" max="100" aria-label="필터 강도">
+                <span class="strength-value" id="intensity-value"></span>
+              </label>
+              <div id="effects" class="filter-grid"></div>
+            </section>
+          </section>
+
+          <!-- 업로드 -->
+          <section class="card panel" id="panel-upload" data-panel="upload" hidden>
+            <header class="panel-header"><h2>업로드</h2><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+            <section class="panel-section">
+              <button type="button" id="upload-video" class="dropzone">
+                <span class="dropzone-main"><img src="assets/ui/icons/upload.svg" alt="" width="24" height="24"><strong>영상 업로드</strong></span>
+                <small>MP4, WebM 파일 · 최대 100MB</small>
+              </button>
+              <input type="file" id="video-file" accept="video/*" hidden>
+              <p class="hint">짧은 영상은 반복 재생돼요. 가운데를 정사각형으로 잘라 써요.</p>
+            </section>
+          </section>
+        </fieldset>
       </div>
-      <div id="layer-tools" class="row layer-tools" role="group" aria-label="선택한 요소 겹침 순서">
-        <span>겹침 순서</span>
-        <button type="button" id="send-backward" disabled>↓ 뒤로 보내기</button>
-        <button type="button" id="bring-forward" disabled>↑ 앞으로 보내기</button>
-      </div>
-      <div class="row between canvas-meta"><span id="meta"></span><button type="button" id="enter-shoot" class="quiet">촬영하러 가기 ↗</button></div>
-      <div class="row wrap source-tools">
-        <button type="button" id="upload-video">↥ 영상 불러오기</button>
-        <input type="file" id="video-file" accept="video/*" hidden>
-        <button type="button" id="switch-camera">⇄ 전·후면</button>
-        <button type="button" id="mirror">↔ 반전</button>
-        <button type="button" id="camera-off" hidden>소스 닫기</button>
-      </div>
-      <progress id="capture-progress" max="100" value="0" hidden></progress>
-      <div id="capture-idle" class="row center capture-row">
-        <span id="capture-hint">표정 하나면 충분해요.</span>
-        <button type="button" id="shutter" aria-label="촬영 또는 GIF 만들기">●</button>
-        <span id="capture-meta"></span>
-      </div>
-      <div id="capture-done" class="row center capture-row" hidden>
-        <button type="button" id="retake">↶ 편집으로</button><a id="download" class="button primary">↓ GIF 저장</a>
-      </div>
-      <div class="row center"><button type="button" id="cancel" hidden>✕ 취소</button><button type="button" id="shoot-done" hidden>촬영 화면 나가기 ↗</button></div>
-      <p class="stage-footnote">영상은 브라우저 안에서만 처리해요. 소리는 녹음하지 않아요.</p>
-    </section>
-    <aside class="control-panel">
-      <div class="row between panel-heading"><strong>MAKE IT YOURS</strong><span class="pill">EDIT STUDIO</span></div>
-      <fieldset id="controls">
-        <section class="duration-section">
-          <div class="section-title"><h2>루프 길이</h2><span>짧고, 임팩트 있게.</span></div>
-          <div id="durations" class="row options" aria-label="GIF 길이"></div>
-        </section>
-        <section>
-          <div class="section-title"><h2><i>01</i> 한마디 더하기</h2><span id="caption-count"></span></div>
-          <textarea id="caption" aria-label="이모티콘 문구" maxlength="60" rows="2" placeholder="지금 하고 싶은 말은?"></textarea>
-          <div class="row between hint"><span>최대 두 줄 · 모서리로 크기, 원형 핸들로 회전</span><button type="button" id="recommend" class="text-button">✳ 다른 문구 추천</button></div>
-          <div id="presets" class="row wrap"></div>
-          <label class="field-label" for="font-family">폰트</label>
-          <div class="row"><select id="font-family" aria-label="폰트 선택"></select><button type="button" id="upload-font" class="compact">＋ 내 폰트</button></div>
-          <input type="file" id="font-file" accept=".ttf,.otf,.woff,.woff2" hidden>
-          <p id="font-status" class="hint" role="status">기기의 기본 폰트 또는 내 폰트를 사용해요.</p>
-          <div class="row between text-position"><span class="row"><span class="hint">위치</span><button type="button" id="pos-top">위</button><button type="button" id="pos-bottom">아래</button></span><button type="button" id="select-caption">문구 선택</button></div>
-          <div class="row between color-heading"><label class="field-label">텍스트 컬러</label><span id="color-hex" class="hint"></span></div>
-          <div class="row wrap"><span id="colors" class="row swatches"></span><input type="color" id="custom-color" aria-label="글자 색상 고르기"></div>
-          <div class="row wrap gradient-tools"><label class="check"><input type="checkbox" id="gradient"> 그라데이션</label><input type="color" id="gradient-end" value="#ff9ac6" aria-label="그라데이션 끝 색상"><select id="gradient-direction" aria-label="그라데이션 방향"><option value="vertical">위 → 아래</option><option value="horizontal">왼쪽 → 오른쪽</option><option value="diagonal">대각선</option></select></div>
-        </section>
-        <section>
-          <div class="section-title"><h2><i>02</i> 스티커 얹기</h2><span>DRAG & DROP</span></div>
-          <div id="emoji-stickers" class="row wrap" aria-label="이모지 스티커"></div>
-          <div class="row wrap"><label class="check"><input type="checkbox" id="face-follow" checked> 선글라스 눈에 맞추기</label><button type="button" id="face-retry" class="compact" hidden>추적 다시 시도</button></div>
-          <p id="face-status" class="hint" role="status">3D 오렌지 선글라스를 선택하면 눈을 따라가요.</p>
-          <div id="custom-stickers" class="sticker-gallery" aria-label="커스텀 스티커"></div>
-          <div class="row wrap sticker-actions"><button type="button" id="upload-image">＋ PNG / 이미지</button><button type="button" id="delete-element" disabled>선택 삭제</button></div>
-          <input type="file" id="image-file" accept="image/png,image/jpeg,image/webp" multiple hidden>
-          <p class="hint">투명 PNG도 OK · 파일당 10MB 이하 · 스티커도 이동하고 크기를 바꿔보세요.</p>
-          <button type="button" id="sticker-example" class="example-card"><span>😎 ✨</span><span><strong>이렇게 써보세요</strong><small>선글라스 + 반짝임 + 한마디 조합 넣기 ↗</small></span></button>
-        </section>
-        <section>
-          <div class="section-title"><h2><i>03</i> 움직임 더하기</h2><button type="button" id="preview-motion" class="text-button">▷ 미리보기</button></div>
-          <div id="animations" class="row wrap options"></div>
-          <label class="field-label" for="fade">등장과 퇴장</label><select id="fade"><option value="both">부드럽게 등장 + 사라지기</option><option value="in">페이드인만</option><option value="out">페이드아웃만</option><option value="none">페이드 없음</option></select>
-          <p class="hint">글자와 일반 스티커에 적용돼요. 눈을 따라가는 선글라스는 얼굴 움직임을 유지해요.</p>
-        </section>
-        <section>
-          <div class="section-title"><h2><i>04</i> 무드 고르기</h2><span>ONE MORE FEELING</span></div>
-          <div id="effects" class="row wrap options"></div>
-          <div class="row between hint"><label for="intensity" id="intensity-label"></label><span id="intensity-value"></span></div>
-          <input id="intensity" type="range" min="0" max="100">
-        </section>
-      </fieldset>
-      <p class="editor-note">조금 이상해도 괜찮아요.<br>그게 나만의 리액션이니까. <span>✳</span></p>
     </aside>
-  </main>
-  <section class="how"><strong>FROM FACE TO REACTION.</strong><span>01 촬영하거나 불러오고</span><span>02 나답게 꾸미고</span><span>03 GIF로 저장하세요 ↗</span></section>
-  <footer class="row between"><span>© MyEmoji STUDIO</span><span>촬영부터 저장까지, 내 브라우저에서.</span><span>MADE TO EXPRESS ✳</span></footer>
+
+    <!-- 오른쪽 위: 내보내기 -->
+    <div class="top-right">
+      <button type="button" id="export-open" class="card export-button">내보내기</button>
+    </div>
+
+    <!-- 가운데: 촬영 패널 -->
+    <main class="stage-area">
+      <section class="capture" aria-label="촬영과 미리보기">
+        <div class="capture-view">
+          <div class="stage">
+            <div id="stage-host"></div>
+            <img id="result-gif" hidden alt="완성된 GIF 이모지">
+            <div id="invite" class="overlay invite">
+              <img src="assets/ui/logo-emoji.png" alt="" width="40" height="40">
+              <h2>오늘의 표정, 준비됐나요?</h2>
+              <p>카메라를 켜거나 업로드 탭에서 영상을 불러오세요.</p>
+              <button type="button" id="camera-on" class="pill-button lime">카메라 켜기</button>
+            </div>
+            <div id="countdown" class="overlay clear" role="status" hidden><span id="count">3</span><p>가장 나다운 표정을 지어주세요.</p></div>
+            <div id="encoding" class="overlay" role="status" hidden><span class="loading-mark"></span><h2>GIF를 만드는 중</h2><p>잠시만 기다려 주세요.</p></div>
+            <div id="rec-pill" class="rec-pill" hidden><span class="rec-dot"></span><span id="record-label">REC</span> <span id="remain"></span></div>
+            <div id="layer-tools" class="layer-tools" role="group" aria-label="선택한 요소" hidden>
+              <button type="button" id="send-backward">뒤로</button>
+              <button type="button" id="bring-forward">앞으로</button>
+              <button type="button" id="delete-element">삭제</button>
+            </div>
+          </div>
+          <progress id="capture-progress" max="100" value="0" hidden></progress>
+        </div>
+        <div class="capture-controls">
+          <div class="duration">
+            <span class="duration-label"><img src="assets/ui/icons/clock.svg" alt="" width="20" height="20">GIF 길이</span>
+            <div id="durations" class="duration-group" role="group" aria-label="GIF 길이"></div>
+          </div>
+          <hr class="divider">
+          <div class="capture-buttons">
+            <div class="round-control">
+              <button type="button" id="mirror" class="round-button" aria-label="좌우 반전"><img src="assets/ui/icons/flip.svg" alt="" width="22" height="22"></button>
+              <span>좌우 반전</span>
+            </div>
+            <div class="shutter-wrap">
+              <span id="shutter-tip" class="tooltip" hidden></span>
+              <button type="button" id="shutter" class="shutter" aria-label="촬영"><span class="shutter-core"></span></button>
+            </div>
+            <div class="round-control">
+              <button type="button" id="switch-camera" class="round-button" aria-label="전·후면 전환"><img src="assets/ui/icons/switch.svg" alt="" width="22" height="22"></button>
+              <span>전·후면 전환</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <p id="error" class="toast" role="alert" hidden><span id="error-text"></span><button type="button" id="error-close" aria-label="오류 닫기"><img src="assets/ui/icons/x.svg" alt="" width="20" height="20"></button></p>
+  </div>
+
+  <!-- 텍스트 컬러 선택 팝오버 -->
+  <div id="color-picker" class="color-picker" role="dialog" aria-label="컬러 선택" hidden>
+    <div class="cp-main">
+      <header class="cp-header"><h2>컬러 선택</h2><button type="button" id="cp-close" class="panel-close" aria-label="컬러 선택 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+      <div class="cp-content">
+        <div class="segmented" role="tablist">
+          <button type="button" data-mode="solid" role="tab">단색</button>
+          <button type="button" data-mode="gradient" role="tab">그라데이션</button>
+        </div>
+        <div class="cp-gradient" id="cp-gradient-bar">
+          <div class="cp-gradient-preview" id="cp-gradient-preview"></div>
+          <button type="button" class="cp-stop start" data-stop="0" aria-label="시작 색"><span></span></button>
+          <button type="button" class="cp-stop end" data-stop="1" aria-label="끝 색"><span></span></button>
+        </div>
+        <div class="cp-sv" id="cp-sv" tabindex="0" aria-label="채도와 명도"><span class="cp-sv-thumb" id="cp-sv-thumb"></span></div>
+        <div class="cp-hue" id="cp-hue" tabindex="0" aria-label="색상"><span class="cp-hue-thumb" id="cp-hue-thumb"></span></div>
+        <div class="cp-values">
+          <label class="cp-value" data-stop="0"><span class="cp-chip"></span><input id="cp-hex-0" maxlength="7" spellcheck="false" aria-label="시작 색 HEX"></label>
+          <label class="cp-value" data-stop="1"><span class="cp-chip"></span><input id="cp-hex-1" maxlength="7" spellcheck="false" aria-label="끝 색 HEX"></label>
+        </div>
+      </div>
+    </div>
+    <div class="cp-direction">
+      <h3>방향</h3>
+      <div class="cp-direction-group">
+        <button type="button" data-direction="vertical"><img src="assets/ui/icons/dir-down.svg" alt="" width="24" height="24">위 → 아래</button>
+        <button type="button" data-direction="horizontal"><img src="assets/ui/icons/dir-right.svg" alt="" width="24" height="24">왼 → 오</button>
+        <button type="button" data-direction="diagonal"><img src="assets/ui/icons/dir-diagonal.svg" alt="" width="24" height="24">대각선</button>
+      </div>
+    </div>
+  </div>
+
   <dialog id="export-dialog" aria-labelledby="export-title">
-    <button type="button" id="export-close" class="close" aria-label="닫기">✕</button>
-    <small>READY TO REACT?</small><h2 id="export-title">내 리액션, 밖으로.</h2><p>글자, 스티커, 필터와 움직임을 하나의 GIF로 만들어요.</p>
-    <div class="export-spec"><strong>480 × 480 · 1:1</strong><span id="export-spec"></span><span>무한 반복 · GIF</span></div>
-    <button type="button" id="make-video" class="primary wide">GIF 만들기 ↗</button>
-    <button type="button" id="share-video" class="wide" hidden>기기로 공유하기 ↗</button>
-    <a id="export-download" class="button primary wide" hidden>↓ GIF 저장</a>
+    <button type="button" id="export-close" class="dialog-close" aria-label="닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button>
+    <h2 id="export-title">내보내기</h2>
+    <img id="export-preview" class="export-preview" alt="완성된 GIF 미리보기" hidden>
+    <div class="export-spec"><strong>480 × 480 · 1:1 · GIF</strong><span id="export-spec"></span><span>무한 반복</span></div>
+    <button type="button" id="make-video" class="pill-button lime wide">GIF 만들기</button>
+    <a id="export-download" class="pill-button lime wide" hidden>GIF 저장</a>
+    <button type="button" id="share-video" class="pill-button wide" hidden>기기로 공유하기</button>
+    <button type="button" id="retake" class="pill-button wide" hidden>계속 편집하기</button>
     <p id="share-status" class="hint" role="status"></p>
-    <div class="integration"><div class="row between"><strong>Slack / Discord 자동 등록</strong><span class="pill">연결 필요</span></div><p>봇 연결과 스티커 형식 변환은 아직 준비 중이에요. 지금은 GIF를 저장하거나 기기 공유로 보내세요.</p></div>
+    <p class="hint">글자, 스티커, 필터와 움직임을 하나의 GIF로 합쳐요. 모든 처리는 브라우저 안에서만 이루어져요.</p>
   </dialog>
-  <dialog id="help" aria-labelledby="help-title"><button type="button" data-close class="close" aria-label="가이드 닫기">✕</button><small>A QUICK GUIDE</small><h2 id="help-title">짧은 표정이 나만의 리액션으로.</h2><ol><li>카메라를 켜서 바로 꾸미거나 영상을 불러오세요. 새로 찍으려면 ‘촬영하러 가기’를 누르세요.</li><li>글자, 색상, 스티커, 움직임과 필터를 고르세요.</li><li>캔버스에서 드래그해 이동하고 네 모서리로 크기를 바꾸세요. 선택 테두리의 빨간색 원형 핸들을 드래그하면 방향을 돌릴 수 있어요.</li><li>내보내기에서 GIF를 만든 뒤 저장하거나 공유하세요.</li></ol><p>짧은 업로드 영상은 반복 재생돼요. 모든 작업은 기기 안에서 처리되며 새로고침하면 사라져요.</p><p>3D 오렌지 선글라스는 눈 위치와 고개 방향을 따라가요. 얼굴을 찾지 못하면 숨겨져요. ‘선글라스 눈에 맞추기’를 끄면 직접 위치를 편집할 수 있어요.</p><button type="button" data-close>만들러 가기 ↗</button></dialog>
+
   <script src="js/lib/p5.min.js"></script>
   <script src="js/lib/gif.js"></script>
   <script src="js/lib/ml5/ml5.min.js"></script>
   <script>if (window.ml5) window.tf = Object.assign({}, ml5.tf);</script>
   <script src="js/lib/tfjs-wasm/tf-backend-wasm.min.js"></script>
   <script src="js/core/FaceTracker.js"></script>
-  <script src="js/core/Camera.js"></script><script src="js/core/Effect.js"></script><script src="js/core/Caption.js"></script><script src="js/core/Recorder.js"></script><script src="js/core/CanvasEditor.js"></script><script src="js/core/EmojiManager.js"></script><script src="js/core/ModelSticker.js"></script><script src="js/core/StickerLibrary.js"></script><script src="js/main.js"></script>
+  <script src="js/core/Camera.js"></script><script src="js/core/Effect.js"></script><script src="js/core/Caption.js"></script><script src="js/core/Recorder.js"></script><script src="js/core/CanvasEditor.js"></script><script src="js/core/EmojiManager.js"></script><script src="js/core/ModelSticker.js"></script><script src="js/core/StickerLibrary.js"></script><script src="js/core/ColorPicker.js"></script><script src="js/main.js"></script>
 </body>
 </html>
