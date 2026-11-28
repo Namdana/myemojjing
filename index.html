@@ -132,6 +132,15 @@
     <!-- 오른쪽 위: 내보내기 -->
     <div class="top-right">
       <button type="button" id="export-open" class="card export-button">내보내기</button>
+      <section class="card saved-gif" aria-labelledby="saved-gif-title">
+        <h2 id="saved-gif-title">최근 GIF</h2>
+        <div class="saved-gif-preview">
+          <img id="saved-gif-image" alt="최근에 만든 GIF" hidden>
+          <p id="saved-gif-empty" class="hint">촬영 후 <b>내보내기 → GIF 만들기</b>를 누르면 여기에 표시돼요.</p>
+        </div>
+        <a id="saved-gif-download" class="pill-button lime wide" download="myemojjing.gif" hidden>GIF 다운로드</a>
+        <p id="saved-gif-status" class="hint" role="status"></p>
+      </section>
     </div>
 
     <!-- 가운데: 촬영 패널 -->
@@ -236,6 +245,7 @@
   <script>if (window.ml5) window.tf = Object.assign({}, ml5.tf);</script>
   <script src="js/lib/tfjs-wasm/tf-backend-wasm.min.js"></script>
   <script src="js/core/FaceTracker.js"></script>
+  <script src="js/core/GifStorage.js"></script>
   <script src="js/core/Camera.js"></script><script src="js/core/Effect.js"></script><script src="js/core/Caption.js"></script><script src="js/core/Recorder.js"></script><script src="js/core/CanvasEditor.js"></script><script src="js/core/EmojiManager.js"></script><script src="js/core/ModelSticker.js"></script><script src="js/core/StickerLibrary.js"></script><script src="js/core/ColorPicker.js"></script><script src="js/main.js"></script>
 </body>
 </html>

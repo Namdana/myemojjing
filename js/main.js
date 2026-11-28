@@ -366,6 +366,31 @@ $('#bring-forward').onclick = () => emoji.editor?.reorder(1);
 $('#delete-element').onclick = () => { emoji.editor?.remove(); refreshCanvas(); };
 
 // ── 내보내기 ────────────────────────────────────────────────────────
+let latestGifUrl = null;
+
+function showLatestGif(blob) {
+  if (latestGifUrl) URL.revokeObjectURL(latestGifUrl);
+  latestGifUrl = URL.createObjectURL(blob);
+  $('#saved-gif-image').src = latestGifUrl;
+  $('#saved-gif-download').href = latestGifUrl;
+  show('#saved-gif-image', true);
+  show('#saved-gif-download', true);
+  show('#saved-gif-empty', false);
+}
+
+async function saveLatestGif(blob) {
+  showLatestGif(blob);
+  const resultUrl = latestGifUrl;
+  const status = $('#saved-gif-status');
+  status.textContent = '브라우저에 저장 중…';
+  try {
+    await accessLatestGif(blob);
+    if (latestGifUrl === resultUrl) status.textContent = '이 브라우저에 저장됐어요.';
+  } catch {
+    if (latestGifUrl === resultUrl) status.textContent = '브라우저에 저장하지 못했어요. 지금 다운로드할 수 있어요.';
+  }
+}
+
 $('#export-open').onclick = () => { $('#share-status').textContent = ''; render(); $('#export-dialog').showModal(); };
 $('#export-close').onclick = () => $('#export-dialog').close();
 $('#make-video').onclick = () => {
@@ -398,7 +423,7 @@ function shutterTip(phase, busy) {
   if (camera.busy) return '카메라 연결 중…';
   if (phase === 'done') return null;
   if (!camera.on) return '눌러서 카메라 켜기';
-  if (camera.sourceType === 'file') return '다시 찍기';
+  if (camera.sourceType === 'file') return '꾸민 뒤 내보내기로 GIF 만들기 · 누르면 다시 찍기';
   return null;
 }
 
@@ -472,6 +497,8 @@ function render() {
   // 내보내기
   $('#export-open').disabled = busy || camera.busy;
   $('#export-open').classList.toggle('ready', done);
+  // 촬영본이 준비됐으면 다음 단계인 내보내기를 강조한다.
+  $('#export-open').classList.toggle('suggest', !done && !busy && camera.on && camera.sourceType === 'file');
   $('#export-spec').textContent = `${duration}초 · ${ANIMATIONS.find(([v]) => v === emoji.animation)?.[1] ?? '없음'} · ${EFFECTS.find(([v]) => v === effect.type)[1]}`;
   $('#make-video').disabled = !camera.on || busy || camera.busy;
   $('#make-video').textContent = camera.on ? 'GIF 만들기' : '먼저 카메라를 켜거나 영상을 불러오세요';
@@ -481,7 +508,13 @@ function render() {
     $('#export-download').href = recorder.result; $('#export-download').download = `myemojjing.${recorder.extension}`;
   } else if ($('#result-gif').hasAttribute('src')) { $('#result-gif').removeAttribute('src'); $('#export-preview').removeAttribute('src'); }
   // GIF가 완성되면 저장 창을 바로 띄운다.
-  if (done && ui.lastPhase !== 'done' && !$('#export-dialog').open) { $('#share-status').textContent = ''; $('#export-dialog').showModal(); }
+  if (done && ui.lastPhase !== 'done') {
+    saveLatestGif(recorder.blob);
+    if (!$('#export-dialog').open) {
+      $('#share-status').textContent = '';
+      $('#export-dialog').showModal();
+    }
+  }
   ui.lastPhase = phase;
   emoji.editor?.update();
 }
@@ -490,3 +523,8 @@ emoji.onChange = render;
 emoji.mount($('#stage-host'));
 for (const [family] of FONTS) loadFont(family);
 render();
+accessLatestGif().then(blob => {
+  if (blob && !latestGifUrl) showLatestGif(blob);
+}).catch(() => {
+  if (!latestGifUrl) $('#saved-gif-status').textContent = '저장된 GIF를 불러오지 못했어요.';
+});
