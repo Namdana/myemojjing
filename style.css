@@ -177,7 +177,6 @@ fieldset { border:0; margin:0; padding:0; min-width:0; }
 .shutter:active:not(:disabled) { transform:scale(.96); }
 .shutter-core { width:54px; height:54px; border-radius:50%; background:#ff3647; transition:all .2s; }
 .shutter.recording .shutter-core { width:26px; height:26px; border-radius:6px; }
-.shutter.retake .shutter-core { background:var(--n900); -webkit-mask:url('assets/ui/icons/switch.svg') center/28px no-repeat, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
 .tooltip { position:absolute; bottom:calc(100% + 10px); left:50%; transform:translateX(-50%); padding:4px 8px; border-radius:6px; background:var(--n0); color:var(--n900); font-size:12px; font-weight:500; line-height:1.4; white-space:nowrap; box-shadow:var(--shadow); pointer-events:none; }
 .tooltip::after { content:''; position:absolute; top:100%; left:50%; transform:translateX(-50%); border:6px solid transparent; border-top-color:var(--n0); }
 
@@ -230,7 +229,7 @@ fieldset { border:0; margin:0; padding:0; min-width:0; }
 .segmented { display:flex; gap:2px; height:32px; padding:4px; border-radius:8px; border:1px solid var(--n200); background:var(--n100); }
 .segmented button { flex:1; border-radius:6px; font-size:12px; font-weight:500; color:var(--n400); }
 .segmented button.active { background:var(--n0); color:var(--n900); box-shadow:0 4px 6px rgba(0,0,0,.04); }
-.cp-gradient { position:relative; height:28px; margin:0 0 0; }
+.cp-gradient { position:relative; height:28px; }
 .cp-gradient-preview { position:absolute; inset:0; border-radius:12px; border:1px solid var(--n200); }
 .cp-stop { position:absolute; top:-10px; width:20px; height:26px; transform:translateX(-50%); filter:drop-shadow(0 4px 6px rgba(0,0,0,.04)); }
 .cp-stop span { display:block; width:20px; height:20px; padding:3px; border-radius:2px; background:var(--n200); }
@@ -282,12 +281,10 @@ dialog .hint { margin-top:10px; }
 @media (max-width:860px) {
   body { overflow:auto; }
   .editor { height:auto; min-height:100dvh; display:flex; flex-direction:column; }
-  .side { position:static; padding:12px 12px 0; pointer-events:auto; order:0; }
-  .logo-card, .side.wide .logo-card { width:auto; }
-  .top-right { position:absolute; padding:12px; }
-  .export-button { height:52px; }
-  .stage-area { position:static; order:1; padding:12px; }
-  .side { order:2; }
+  .side { position:static; order:2; padding:0 12px 12px; }
+  .side .logo-card { position:absolute; top:12px; left:12px; width:auto; }
+  .stage-area { position:static; order:1; padding:76px 12px 12px; }
+  .top-right { width:auto; }
   .side-body { flex-direction:column; }
   .nav { flex-direction:row; width:100%; justify-content:space-around; }
   .nav-item { width:auto; flex:1; }
@@ -295,8 +292,5 @@ dialog .hint { margin-top:10px; }
   .capture { --w:min(500px, calc(100vw - 24px)); }
   .capture-controls { padding:18px; gap:18px; }
   .duration { gap:12px; }
-  .side .logo-card { position:absolute; top:12px; left:12px; right:auto; }
-  .stage-area { padding-top:76px; }
-  .side { padding-top:0; }
 }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { transition:none !important; animation:none !important; } }

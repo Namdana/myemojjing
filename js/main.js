@@ -418,7 +418,7 @@ function render() {
   $('.side').classList.toggle('wide', ui.panel === 'sticker');
   $('#controls').disabled = lock;
   if (ui.panel === 'text') {
-    renderOnce('presets', `${caption.text}|${lock}`, renderPresets);
+    renderOnce('presets', caption.text, renderPresets);
     renderOnce('fonts', `${caption.fontFamily}|${ui.fontsExpanded}|${ui.customFonts.length}`, renderFonts);
     renderOnce('colors', `${caption.color}|${caption.gradient}|${caption.gradientEnd}|${caption.gradientDirection}|${ui.customColors.length}`, renderColors);
     if ($('#caption').value !== caption.text) $('#caption').value = caption.text;

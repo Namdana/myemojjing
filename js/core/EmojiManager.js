@@ -57,7 +57,6 @@ class EmojiManager {
     this.recorder.onCapture = async blob => {
       await this.camera.loadFile(blob);
       this.mode = 'edit';
-      document.body.classList.remove('focus-mode');
     };
     this.camera.onEnded = () => {
       this.recorder.cancel();
