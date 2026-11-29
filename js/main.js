@@ -294,9 +294,9 @@ function effectOption(value, label, active, onclick, thumb) {
 }
 function renderEffects() {
   $('#animations').replaceChildren(...ANIMATIONS.map(([value, label]) => effectOption(value, label, emoji.animation === value,
-    () => { if (locked()) return; emoji.animation = value; playPreview(); }, `assets/ui/effects/${value}.png`)));
+    () => { if (locked()) return; emoji.animation = value; playPreview(); }, `assets/ui/effects/${value}.gif`)));
   $('#fades').replaceChildren(...FADES.map(([value, label]) => effectOption(value, label, value === 'none' ? emoji.fade === 'none' : fadeHas(value),
-    () => { if (!locked()) setFade(value); }, `assets/ui/effects/fade-${value}.png`)));
+    () => { if (!locked()) setFade(value); }, `assets/ui/effects/fade-${value}.gif`)));
 }
 
 // ── 필터 패널 ───────────────────────────────────────────────────────
