@@ -1,6 +1,7 @@
 // 내가 만든 GIF 이모지를 이 브라우저(IndexedDB)에 보관한다.
 //   GifStorage.list()    → [{ id, blob, createdAt }] 최신순
 //   GifStorage.add(blob) → 저장한 항목
+//   GifStorage.remove(id) → 지우기
 const GifStorage = (() => {
   const DB_NAME = 'myemojjing';
   const STORE = 'emojis';
@@ -48,6 +49,9 @@ const GifStorage = (() => {
       const item = { blob, createdAt: Date.now() };
       item.id = await run('readwrite', store => store.add(item));
       return item;
+    },
+    async remove(id) {
+      await run('readwrite', store => store.delete(id));
     },
   };
 })();

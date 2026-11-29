@@ -377,7 +377,9 @@ function renderMyEmojis() {
   $('#my-emoji-list').replaceChildren(...myEmojis.map((item, index) => {
     const download = el('button', { type: 'button', class: 'download-button', 'aria-label': `${myEmojis.length - index}번째 이모지 GIF 다운로드`, onclick: () => downloadEmoji(item, download) },
       img(ICON('download-white'), 20));
-    return el('li', { class: 'emoji-thumb' }, el('img', { src: item.url, alt: '내가 만든 GIF 이모지', loading: 'lazy' }), download);
+    const remove = el('button', { type: 'button', class: 'delete-button', 'aria-label': `${myEmojis.length - index}번째 이모지 삭제`, onclick: () => deleteEmoji(item) },
+      img(ICON('x-white'), 20));
+    return el('li', { class: 'emoji-thumb' }, el('img', { src: item.url, alt: '내가 만든 GIF 이모지', loading: 'lazy' }), remove, download);
   }));
 }
 
@@ -406,6 +408,23 @@ async function downloadEmoji(item, button) {
   }
 }
 
+async function deleteEmoji(item) {
+  if (!confirm('이 이모지를 삭제할까요? 삭제하면 되돌릴 수 없어요.')) return;
+  try {
+    await GifStorage.remove(item.id);
+    myEmojis.splice(myEmojis.indexOf(item), 1);
+    URL.revokeObjectURL(item.url);
+    // 지금 미리보기 중인 GIF를 지웠으면 다시 저장할 수 있게 한다.
+    if (savedResult === item.blob) savedResult = null;
+    renderMyEmojis();
+    render();
+    showToast('success', '이모지를 삭제했어요.');
+  } catch (error) {
+    console.error('이모지 삭제 실패:', error);
+    showToast('error', '이모지를 삭제하지 못했어요.');
+  }
+}
+
 async function saveCurrentGif() {
   if (recorder.phase !== 'done' || !recorder.blob || savedResult === recorder.blob) return;
   const blob = recorder.blob;
@@ -413,7 +432,7 @@ async function saveCurrentGif() {
   // 저장이 오래 걸리면 지연 안내를 먼저 띄운다.
   const slow = setTimeout(() => showToast('warning', '저장이 지연되고 있어요.'), 2000);
   try {
-    addMyEmoji(await GifStorage.add(blob));
+    addMyEmoji({ ...(await GifStorage.add(blob)), blob });
     savedResult = blob;
     showToast('success', 'GIF가 저장되었습니다.');
   } catch (error) {
