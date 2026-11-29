@@ -9,7 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&family=Montserrat:wght@700&family=Nanum+Myeongjo:wght@700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&family=Nanum+Myeongjo:wght@700&display=swap">
+  <link rel="icon" href="assets/ui/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -24,10 +25,7 @@
   <div class="editor">
     <!-- 왼쪽: 로고 + 도구 내비게이션 + 편집 패널 -->
     <aside class="side" aria-label="편집 도구">
-      <a href="./" class="card logo-card">
-        <span class="logo-mark"><img src="assets/ui/logo-emoji.png" alt="" width="20" height="20"></span>
-        <span class="logo-text">MyEmojjing</span>
-      </a>
+      <a href="./" class="logo-card"><img src="assets/ui/logo.svg" alt="MyEmojjing" width="172" height="34"></a>
       <div class="side-body">
         <nav class="card nav" aria-label="도구">
           <button type="button" class="nav-item" data-panel="text" aria-controls="panel-text"><img src="assets/ui/icons/nav-text.svg" alt="" width="32" height="32"><span>텍스트</span></button>
@@ -129,19 +127,18 @@
       </div>
     </aside>
 
-    <!-- 오른쪽 위: 내보내기 -->
-    <div class="top-right">
-      <button type="button" id="export-open" class="card export-button">내보내기</button>
-      <section class="card saved-gif" aria-labelledby="saved-gif-title">
-        <h2 id="saved-gif-title">최근 GIF</h2>
-        <div class="saved-gif-preview">
-          <img id="saved-gif-image" alt="최근에 만든 GIF" hidden>
-          <p id="saved-gif-empty" class="hint">촬영 후 <b>내보내기 → GIF 만들기</b>를 누르면 여기에 표시돼요.</p>
+    <!-- 오른쪽: 내가 저장한 이모지 -->
+    <aside class="my-emoji" aria-labelledby="my-emoji-title">
+      <div class="card my-emoji-card">
+        <h2 id="my-emoji-title">내 이모지 (<span id="my-emoji-count">0</span>)</h2>
+        <ul id="my-emoji-list" class="my-emoji-list" hidden></ul>
+        <div id="my-emoji-empty" class="my-emoji-empty">
+          <img src="assets/ui/illustrations/empty-box.png" alt="" width="102" height="68">
+          <strong>아직 만든 이모지가 없어요.</strong>
+          <p>GIF를 저장하면<br>여기에 자동으로 추가돼요.</p>
         </div>
-        <a id="saved-gif-download" class="pill-button lime wide" download="myemojjing.gif" hidden>GIF 다운로드</a>
-        <p id="saved-gif-status" class="hint" role="status"></p>
-      </section>
-    </div>
+      </div>
+    </aside>
 
     <!-- 가운데: 촬영 패널 -->
     <main class="stage-area">
@@ -150,15 +147,15 @@
           <div class="stage">
             <div id="stage-host"></div>
             <img id="result-gif" hidden alt="완성된 GIF 이모지">
-            <div id="invite" class="overlay invite">
-              <img src="assets/ui/logo-emoji.png" alt="" width="40" height="40">
-              <h2>오늘의 표정, 준비됐나요?</h2>
-              <p>카메라를 켜거나 업로드 탭에서 영상을 불러오세요.</p>
-              <button type="button" id="camera-on" class="pill-button lime">카메라 켜기</button>
+            <div id="invite" class="camera-start">
+              <img src="assets/ui/illustrations/camera-start.png" alt="" width="120" height="109">
+              <h2>움직이는 이모지, 지금 만들어볼까요?</h2>
+              <p>카메라를 켜거나 영상으로 시작해보세요.</p>
+              <button type="button" id="camera-on" class="button lime">카메라 켜기</button>
             </div>
             <div id="countdown" class="overlay clear" role="status" hidden><span id="count">3</span><p>가장 나다운 표정을 지어주세요.</p></div>
             <div id="encoding" class="overlay" role="status" hidden><span class="loading-mark"></span><h2>GIF를 만드는 중</h2><p>잠시만 기다려 주세요.</p></div>
-            <div id="rec-pill" class="rec-pill" hidden><span class="rec-dot"></span><span id="record-label">REC</span> <span id="remain"></span></div>
+            <div id="rec-pill" class="rec-pill" hidden><span class="rec-dot"></span><span>REC</span> <span id="remain"></span></div>
             <div id="layer-tools" class="layer-tools" role="group" aria-label="선택한 요소" hidden>
               <button type="button" id="send-backward">뒤로</button>
               <button type="button" id="bring-forward">앞으로</button>
@@ -167,13 +164,13 @@
           </div>
           <progress id="capture-progress" max="100" value="0" hidden></progress>
         </div>
-        <div class="capture-controls">
-          <div class="duration">
+        <div id="capture-controls" class="capture-controls">
+          <div id="duration" class="duration">
             <span class="duration-label"><img src="assets/ui/icons/clock.svg" alt="" width="20" height="20">GIF 길이</span>
             <div id="durations" class="duration-group" role="group" aria-label="GIF 길이"></div>
           </div>
           <hr class="divider">
-          <div class="capture-buttons">
+          <div id="capture-buttons" class="capture-buttons">
             <div class="round-control">
               <button type="button" id="mirror" class="round-button" aria-label="좌우 반전"><img src="assets/ui/icons/flip.svg" alt="" width="22" height="22"></button>
               <span>좌우 반전</span>
@@ -187,11 +184,15 @@
               <span>전·후면 전환</span>
             </div>
           </div>
+          <div id="result-actions" class="result-actions" role="group" aria-label="만든 GIF" hidden>
+            <button type="button" id="retake" class="button"><img src="assets/ui/icons/refresh.svg" alt="" width="20" height="20">재촬영</button>
+            <button type="button" id="save-gif" class="button lime"><img src="assets/ui/icons/download.svg" alt="" width="20" height="20"><span id="save-gif-label">GIF 저장</span></button>
+          </div>
         </div>
       </section>
     </main>
 
-    <p id="error" class="toast" role="alert" hidden><span id="error-text"></span><button type="button" id="error-close" aria-label="오류 닫기"><img src="assets/ui/icons/x.svg" alt="" width="20" height="20"></button></p>
+    <p id="toast" class="toast" role="status" aria-live="polite" hidden><img id="toast-icon" src="assets/ui/icons/toast-success.svg" alt="" width="22" height="22"><span id="toast-text"></span></p>
   </div>
 
   <!-- 텍스트 컬러 선택 팝오버 -->
@@ -225,19 +226,6 @@
       </div>
     </div>
   </div>
-
-  <dialog id="export-dialog" aria-labelledby="export-title">
-    <button type="button" id="export-close" class="dialog-close" aria-label="닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button>
-    <h2 id="export-title">내보내기</h2>
-    <img id="export-preview" class="export-preview" alt="완성된 GIF 미리보기" hidden>
-    <div class="export-spec"><strong>480 × 480 · 1:1 · GIF</strong><span id="export-spec"></span><span>무한 반복</span></div>
-    <button type="button" id="make-video" class="pill-button lime wide">GIF 만들기</button>
-    <a id="export-download" class="pill-button lime wide" hidden>GIF 저장</a>
-    <button type="button" id="share-video" class="pill-button wide" hidden>기기로 공유하기</button>
-    <button type="button" id="retake" class="pill-button wide" hidden>계속 편집하기</button>
-    <p id="share-status" class="hint" role="status"></p>
-    <p class="hint">글자, 스티커, 필터와 움직임을 하나의 GIF로 합쳐요. 모든 처리는 브라우저 안에서만 이루어져요.</p>
-  </dialog>
 
   <script src="js/lib/p5.min.js"></script>
   <script src="js/lib/gif.js"></script>

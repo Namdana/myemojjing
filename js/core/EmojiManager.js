@@ -178,13 +178,14 @@ class EmojiManager {
     this.onChange();
   }
 
-  capture() {
+  // countdown이 true면 3초 센 뒤 녹화한다.
+  capture(countdown = false) {
     if (!this.camera.on) return;   // 찍을 대상이 없음
     this.error = '';
     this.motionPreview = false;
     // 촬영 화면에는 꾸밈을 보여주되 원본만 녹화해, 촬영 후에도 요소를 따로 편집한다.
     const shooting = this.mode === 'shoot';
-    this.recorder.start(shooting ? this.source.canvas : this.p.canvas, shooting ? 'capture' : 'export');
+    this.recorder.start(shooting ? this.source.canvas : this.p.canvas, shooting ? 'capture' : 'export', countdown || shooting);
   }
 
   setError(message) {

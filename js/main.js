@@ -47,7 +47,6 @@ const ui = {
   customFonts: [],
   customColors: [],   // { type:'solid', color } | { type:'gradient', start, end, direction }
   myStickers: [],
-  lastPhase: recorder.phase,
 };
 let loadingSticker = false;
 let previewTimer = null;
@@ -351,79 +350,114 @@ $('#durations').replaceChildren(...DURATIONS.map(seconds => el('button', {
 $('#camera-on').onclick = () => emoji.startCamera();
 $('#mirror').onclick = () => { camera.mirror = !camera.mirror; emoji.draw(emoji.p); render(); };
 $('#switch-camera').onclick = () => emoji.startCamera(camera.on && camera.sourceType === 'camera' && camera.facingMode === 'user' ? 'environment' : camera.on && camera.sourceType === 'camera' ? 'user' : camera.facingMode);
-// 셔터: 카메라 켜기 → 3초 뒤 촬영 → 촬영본을 반복 재생하며 편집. 촬영본이 있으면 다시 찍기.
+// 셔터: 카메라 켜기 → 3초 세고 꾸민 화면 그대로 GIF 만들기 → 미리보기.
+// 불러온 영상은 처음부터 다시 재생하며 바로 GIF로 만든다.
 $('#shutter').onclick = () => {
-  if (recorder.busy) { recorder.cancel(); emoji.mode = 'edit'; render(); return; }
+  if (recorder.busy) { recorder.cancel(); render(); return; }
   if (recorder.phase === 'done' || camera.busy) return;
-  if (!camera.on || camera.sourceType !== 'camera') { emoji.startCamera(); return; }
+  if (!camera.on) { emoji.startCamera(); return; }
   clearTimeout(previewTimer); emoji.motionPreview = false;
   if (picker.isOpen) picker.close();
-  emoji.mode = 'shoot';
-  emoji.capture();
+  emoji.mode = 'edit';
+  emoji.editor?.select(null);
+  emoji.capture(camera.sourceType === 'camera');
 };
 $('#send-backward').onclick = () => emoji.editor?.reorder(-1);
 $('#bring-forward').onclick = () => emoji.editor?.reorder(1);
 $('#delete-element').onclick = () => { emoji.editor?.remove(); refreshCanvas(); };
 
-// ── 내보내기 ────────────────────────────────────────────────────────
-let latestGifUrl = null;
+// ── 내 이모지 (저장한 GIF 목록) ────────────────────────────────────
+const myEmojis = [];   // { id, blob, url, createdAt } 최신순
+let savedResult = null; // 지금 미리보기 중인 GIF를 이미 저장했으면 그 Blob
 
-function showLatestGif(blob) {
-  if (latestGifUrl) URL.revokeObjectURL(latestGifUrl);
-  latestGifUrl = URL.createObjectURL(blob);
-  $('#saved-gif-image').src = latestGifUrl;
-  $('#saved-gif-download').href = latestGifUrl;
-  show('#saved-gif-image', true);
-  show('#saved-gif-download', true);
-  show('#saved-gif-empty', false);
+function renderMyEmojis() {
+  $('#my-emoji-count').textContent = myEmojis.length;
+  show('#my-emoji-empty', !myEmojis.length);
+  show('#my-emoji-list', !!myEmojis.length);
+  $('#my-emoji-list').replaceChildren(...myEmojis.map((item, index) => {
+    const download = el('button', { type: 'button', class: 'download-button', 'aria-label': `${myEmojis.length - index}번째 이모지 GIF 다운로드`, onclick: () => downloadEmoji(item, download) },
+      img(ICON('download-white'), 20));
+    return el('li', { class: 'emoji-thumb' }, el('img', { src: item.url, alt: '내가 만든 GIF 이모지', loading: 'lazy' }), download);
+  }));
 }
 
-async function saveLatestGif(blob) {
-  showLatestGif(blob);
-  const resultUrl = latestGifUrl;
-  const status = $('#saved-gif-status');
-  status.textContent = '브라우저에 저장 중…';
+function addMyEmoji(item) {
+  myEmojis.unshift({ ...item, url: URL.createObjectURL(item.blob) });
+  renderMyEmojis();
+}
+
+// 파일 이름에 만든 시각을 넣어 여러 개를 받아도 겹치지 않게 한다.
+function fileName(createdAt) {
+  const d = new Date(createdAt), pad = n => String(n).padStart(2, '0');
+  return `myemojjing-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.gif`;
+}
+
+async function downloadEmoji(item, button) {
+  if (button.classList.contains('loading')) return;
+  button.classList.add('loading');
+  button.querySelector('img').src = ICON('progress');
   try {
-    await accessLatestGif(blob);
-    if (latestGifUrl === resultUrl) status.textContent = '이 브라우저에 저장됐어요.';
-  } catch {
-    if (latestGifUrl === resultUrl) status.textContent = '브라우저에 저장하지 못했어요. 지금 다운로드할 수 있어요.';
+    const link = el('a', { href: item.url, download: fileName(item.createdAt) });
+    document.body.append(link); link.click(); link.remove();
+    await new Promise(resolve => setTimeout(resolve, 600));
+  } finally {
+    button.classList.remove('loading');
+    button.querySelector('img').src = ICON('download-white');
   }
 }
 
-$('#export-open').onclick = () => { $('#share-status').textContent = ''; render(); $('#export-dialog').showModal(); };
-$('#export-close').onclick = () => $('#export-dialog').close();
-$('#make-video').onclick = () => {
-  if (!camera.on) return;
-  $('#export-dialog').close();
-  clearTimeout(previewTimer); emoji.motionPreview = false;
-  if (picker.isOpen) picker.close();
-  emoji.mode = 'edit';
-  emoji.capture();
-};
-$('#retake').onclick = () => { recorder.reset(); $('#export-dialog').close(); render(); };
-$('#share-video').onclick = async () => {
-  if (!recorder.blob) return;
-  const file = new File([recorder.blob], `myemojjing.${recorder.extension}`, { type: recorder.blob.type });
+async function saveCurrentGif() {
+  if (recorder.phase !== 'done' || !recorder.blob || savedResult === recorder.blob) return;
+  const blob = recorder.blob;
+  $('#save-gif').disabled = true;
+  // 저장이 오래 걸리면 지연 안내를 먼저 띄운다.
+  const slow = setTimeout(() => showToast('warning', '저장이 지연되고 있어요.'), 2000);
   try {
-    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: '나의 MyEmojjing' }); $('#share-status').textContent = '공유 창으로 전달했어요.'; }
-    else $('#share-status').textContent = '이 브라우저는 파일 공유를 지원하지 않아요. GIF를 저장해 첨부해 주세요.';
-  } catch (error) { $('#share-status').textContent = error.name === 'AbortError' ? '공유를 취소했어요.' : '공유하지 못했어요. GIF를 저장해 주세요.'; }
-};
-$('#error-close').onclick = () => emoji.setError('');
+    addMyEmoji(await GifStorage.add(blob));
+    savedResult = blob;
+    showToast('success', 'GIF가 저장되었습니다.');
+  } catch (error) {
+    console.error('GIF 저장 실패:', error);
+    showToast('error', 'GIF 저장에 실패했습니다.');
+  } finally {
+    clearTimeout(slow);
+    render();
+  }
+}
+
+$('#save-gif').onclick = saveCurrentGif;
+$('#retake').onclick = () => { recorder.reset(); savedResult = null; render(); };
+
+// ── 토스트 (성공 · 지연 · 실패) ────────────────────────────────────
+let toastTimer = null;
+function showToast(type, message) {
+  $('#toast-icon').src = ICON(`toast-${type}`);
+  $('#toast-text').textContent = message;
+  $('#toast').dataset.type = type;
+  $('#toast').setAttribute('role', type === 'error' ? 'alert' : 'status');
+  show('#toast', true);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => show('#toast', false), type === 'error' ? 5000 : 2600);
+}
+// 다른 모듈이 알린 오류(카메라 연결 실패 등)도 같은 토스트로 보여준다.
+let shownError = '';
+function syncError() {
+  if (emoji.error && emoji.error !== shownError) showToast('error', emoji.error);
+  shownError = emoji.error;
+}
+
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && recorder.busy) { recorder.cancel(); emoji.mode = 'edit'; emoji.setError('화면이 가려져 촬영을 취소했어요. 화면을 켠 상태로 다시 진행해 주세요.'); }
+  if (document.hidden && recorder.busy) { recorder.cancel(); emoji.setError('화면이 가려져 촬영을 취소했어요. 화면을 켠 상태로 다시 진행해 주세요.'); }
 });
 window.addEventListener('resize', () => { if (picker.isOpen) picker.place($('#colors')); });
 
 // ── 화면 갱신 ───────────────────────────────────────────────────────
 function shutterTip(phase, busy) {
   if (phase === 'countdown') return '곧 촬영해요 · 누르면 취소';
-  if (busy) return recorder.purpose === 'capture' ? '촬영 중 · 누르면 취소' : 'GIF 만드는 중';
+  if (phase === 'recording') return '촬영 중 · 누르면 취소';
+  if (busy) return 'GIF 만드는 중 · 누르면 취소';
   if (camera.busy) return '카메라 연결 중…';
-  if (phase === 'done') return null;
-  if (!camera.on) return '눌러서 카메라 켜기';
-  if (camera.sourceType === 'file') return '꾸민 뒤 내보내기로 GIF 만들기 · 누르면 다시 찍기';
+  if (camera.on && camera.sourceType === 'file') return '누르면 영상으로 GIF 만들기';
   return null;
 }
 
@@ -431,8 +465,6 @@ function render() {
   const { phase, busy, duration, progress } = recorder;
   const done = phase === 'done';
   const lock = busy || done;
-  // 촬영이 취소되거나 실패하면 편집 모드로 돌아온다.
-  if (!busy && emoji.mode === 'shoot') emoji.mode = 'edit';
 
   // 패널
   for (const button of document.querySelectorAll('.nav-item')) {
@@ -461,7 +493,7 @@ function render() {
   if (ui.panel === 'effect') renderOnce('effects', `${emoji.animation}|${emoji.fade}`, renderEffects);
   if (ui.panel === 'filter') { renderOnce('filters', effect.type, renderFilterGrid); renderStrength(); }
 
-  // 촬영 패널
+  // 촬영 패널: 빈 화면 → 촬영 → 미리보기(재촬영 · GIF 저장)
   for (const button of $('#durations').children) {
     const on = Number(button.dataset.value) === duration;
     button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); button.disabled = lock;
@@ -473,49 +505,34 @@ function render() {
   $('#count').textContent = recorder.count;
   show('#encoding', phase === 'encoding');
   show('#rec-pill', phase === 'recording');
-  $('#record-label').textContent = recorder.purpose === 'capture' ? 'REC' : 'GIF';
   $('#remain').textContent = `${Math.max(0, duration - recorder.elapsed).toFixed(1)}s`;
-  show('#capture-progress', busy); $('#capture-progress').value = progress;
-  show('#result-gif', done);
+  show('#capture-progress', busy && phase !== 'countdown'); $('#capture-progress').value = progress;
+  $('#capture-controls').classList.toggle('preview', done);
+  show('#capture-buttons', !done);
+  show('#result-actions', done);
   $('#mirror').disabled = lock || camera.busy || !camera.on;
   $('#mirror').classList.toggle('active', camera.on && camera.mirror);
   $('#switch-camera').disabled = lock || camera.busy;
   const shutter = $('#shutter');
   shutter.disabled = done || (camera.busy && !busy);
-  shutter.classList.toggle('recording', busy && recorder.purpose === 'capture');
-  shutter.setAttribute('aria-label', busy ? '촬영 취소' : !camera.on ? '카메라 켜기' : camera.sourceType === 'file' ? '다시 찍기' : '촬영');
+  shutter.classList.toggle('recording', busy);
+  shutter.setAttribute('aria-label', busy ? '촬영 취소' : !camera.on ? '카메라 켜기' : 'GIF 촬영');
   const tip = shutterTip(phase, busy);
   show('#shutter-tip', !!tip); $('#shutter-tip').textContent = tip || '';
   const selected = emoji.editor?.selected;
-  show('#layer-tools', !!selected && !lock && emoji.mode !== 'shoot');
+  show('#layer-tools', !!selected && !lock);
   $('#send-backward').disabled = !emoji.editor?.canReorder(-1);
   $('#bring-forward').disabled = !emoji.editor?.canReorder(1);
 
-  // 오류
-  show('#error', !!emoji.error); $('#error-text').textContent = emoji.error;
+  // 미리보기
+  show('#result-gif', done);
+  if (done) { if ($('#result-gif').getAttribute('src') !== recorder.result) $('#result-gif').src = recorder.result; }
+  else if ($('#result-gif').hasAttribute('src')) $('#result-gif').removeAttribute('src');
+  const saved = done && savedResult === recorder.blob;
+  $('#save-gif').disabled = !done || saved;
+  $('#save-gif-label').textContent = saved ? '저장됨' : 'GIF 저장';
 
-  // 내보내기
-  $('#export-open').disabled = busy || camera.busy;
-  $('#export-open').classList.toggle('ready', done);
-  // 촬영본이 준비됐으면 다음 단계인 내보내기를 강조한다.
-  $('#export-open').classList.toggle('suggest', !done && !busy && camera.on && camera.sourceType === 'file');
-  $('#export-spec').textContent = `${duration}초 · ${ANIMATIONS.find(([v]) => v === emoji.animation)?.[1] ?? '없음'} · ${EFFECTS.find(([v]) => v === effect.type)[1]}`;
-  $('#make-video').disabled = !camera.on || busy || camera.busy;
-  $('#make-video').textContent = camera.on ? 'GIF 만들기' : '먼저 카메라를 켜거나 영상을 불러오세요';
-  show('#make-video', !done); show('#export-download', done); show('#share-video', done); show('#retake', done); show('#export-preview', done);
-  if (done) {
-    if ($('#result-gif').getAttribute('src') !== recorder.result) { $('#result-gif').src = recorder.result; $('#export-preview').src = recorder.result; }
-    $('#export-download').href = recorder.result; $('#export-download').download = `myemojjing.${recorder.extension}`;
-  } else if ($('#result-gif').hasAttribute('src')) { $('#result-gif').removeAttribute('src'); $('#export-preview').removeAttribute('src'); }
-  // GIF가 완성되면 저장 창을 바로 띄운다.
-  if (done && ui.lastPhase !== 'done') {
-    saveLatestGif(recorder.blob);
-    if (!$('#export-dialog').open) {
-      $('#share-status').textContent = '';
-      $('#export-dialog').showModal();
-    }
-  }
-  ui.lastPhase = phase;
+  syncError();
   emoji.editor?.update();
 }
 
@@ -523,8 +540,5 @@ emoji.onChange = render;
 emoji.mount($('#stage-host'));
 for (const [family] of FONTS) loadFont(family);
 render();
-accessLatestGif().then(blob => {
-  if (blob && !latestGifUrl) showLatestGif(blob);
-}).catch(() => {
-  if (!latestGifUrl) $('#saved-gif-status').textContent = '저장된 GIF를 불러오지 못했어요.';
-});
+GifStorage.list().then(items => { for (const item of items.reverse()) addMyEmoji(item); })
+  .catch(error => { console.error('저장한 GIF 불러오기 실패:', error); showToast('error', '저장한 이모지를 불러오지 못했어요.'); });

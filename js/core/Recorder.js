@@ -26,7 +26,8 @@ class Recorder {
   get busy() { return ['countdown', 'recording', 'encoding'].includes(this.phase); }
   update(values) { Object.assign(this, values); this.onChange(); }
 
-  start(canvas, purpose = 'export') {
+  // countdown: 3초 세고 시작한다. 카메라로 바로 찍을 때 쓴다.
+  start(canvas, purpose = 'export', countdown = purpose === 'capture') {
     if (this.phase !== 'idle') return;
     if (purpose === 'capture' && (!window.MediaRecorder || !canvas.captureStream)) {
       this.onError('이 브라우저는 동영상 저장을 지원하지 않아요. 최신 Chrome 또는 Safari에서 열어 주세요.');
@@ -35,7 +36,7 @@ class Recorder {
     const id = ++this.runId;
     this.purpose = purpose;
     this.elapsed = 0;
-    if (purpose === 'capture') {
+    if (countdown) {
       this.update({ phase: 'countdown', count: 3, progress: 0 });
       this.timer = setInterval(() => {
         if (id !== this.runId) { clearInterval(this.timer); return; }
