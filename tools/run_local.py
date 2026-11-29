@@ -8,6 +8,14 @@ import webbrowser
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
+class NoCacheHandler(SimpleHTTPRequestHandler):
+    """개발 중 수정한 파일이 새로고침만으로 바로 보이도록 캐시를 끈다."""
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8765)
@@ -25,7 +33,7 @@ def main():
                 return
         except (OSError, ValueError):
             pass
-    handler = partial(SimpleHTTPRequestHandler, directory=str(ROOT))
+    handler = partial(NoCacheHandler, directory=str(ROOT))
     try:
         server = ThreadingHTTPServer(('127.0.0.1', args.port), handler)
     except OSError:
