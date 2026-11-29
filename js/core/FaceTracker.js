@@ -23,7 +23,7 @@ class FaceTracker {
 
   async load() {
     if (window.location?.protocol === 'file:') {
-      this.error = '파일로 직접 열어 추적 모델을 읽을 수 없어요. GitHub Pages 주소 또는 개발용 MyEmoji 실행.command로 실행해 주세요. 선글라스는 고정 표시합니다.';
+      this.error = '파일로 직접 열어 추적 모델을 읽을 수 없어요. GitHub Pages 주소 또는 개발용 python3 tools/run_local.py로 실행해 주세요. 선글라스는 고정 표시합니다.';
       this.setStatus('error');
       return null;
     }

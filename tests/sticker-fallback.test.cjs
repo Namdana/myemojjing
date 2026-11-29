@@ -12,7 +12,7 @@ function setup(){
 test('file execution reports the actionable local app address without loading ml5',async()=>{
   const {FaceTracker}=setup();const tracker=new FaceTracker();
   assert.equal(await tracker.load(),null);assert.equal(tracker.status,'error');
-  assert.match(tracker.error,/ファイル|파일/);assert.match(tracker.error,/MyEmoji 실행.command/);
+  assert.match(tracker.error,/ファイル|파일/);assert.match(tracker.error,/tools\/run_local\.py/);
 });
 test('selected sunglasses remain visible while tracking starts or fails',()=>{
   const {FaceGlassesSticker}=setup();

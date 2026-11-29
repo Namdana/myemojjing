@@ -34,13 +34,13 @@ Pretendard, 블랙 한 산스, 주아, 나눔명조는 CDN(jsDelivr, Google Font
 
 별도 백엔드나 Python 서버 없이 GitHub Pages만으로 실행합니다. 카메라와 ml5 추론, GIF 인코딩은 모두 브라우저에서 처리합니다.
 
-저장소의 **Settings → Pages → Deploy from a branch → main / (root)**를 선택하고, `index.html`, `style.css`, `js/`, `assets/`, `.nojekyll`을 함께 배포하세요. 특히 `assets/models/`의 JSON과 BIN 파일을 누락하면 추적 모델이 열리지 않습니다. 모든 에셋 주소는 상대 경로라 `/myemojjing/` 같은 프로젝트 경로에서도 동작합니다. `tools/`와 `.command`는 개발 편의 도구이며 배포 환경에서는 실행되지 않습니다.
+저장소의 **Settings → Pages → Deploy from a branch → main / (root)**를 선택하고, `index.html`, `style.css`, `js/`, `assets/`를 함께 배포하세요. 특히 `assets/models/`의 JSON과 BIN 파일을 누락하면 추적 모델이 열리지 않습니다. 모든 에셋 주소는 상대 경로라 `/myemojjing/` 같은 프로젝트 경로에서도 동작합니다. `tools/`는 개발 편의 도구이며 배포 환경에서는 실행되지 않습니다.
 
 ## 로컬 실행 (개발할 때만)
 
-macOS에서는 **MyEmoji 실행.command**를 더블클릭하세요. 로컬 서버를 실행하고 정상 브라우저 주소를 자동으로 엽니다. Python 3이 필요합니다. 열린 실행 창을 닫으면 서버가 종료됩니다.
+프로젝트 폴더에서 `python3 tools/run_local.py`를 실행하세요. 로컬 서버를 켜고 브라우저 주소를 자동으로 엽니다. 개발 중 고친 파일이 새로고침만으로 보이도록 캐시를 끕니다. 종료하려면 터미널에서 `Ctrl + C`를 누르세요.
 
-`index.html`을 파일로 직접 열면(`file://`) 브라우저의 보안 제한으로 얼굴 추적 모델을 읽지 못합니다. 배포된 GitHub Pages 주소를 열거나 개발용 실행 파일로 시작하세요. 추적 초기화에 실패한 경우 선택한 선글라스는 고정 스티커로 표시됩니다.
+`index.html`을 파일로 직접 열면(`file://`) 브라우저의 보안 제한으로 얼굴 추적 모델을 읽지 못합니다. 배포된 GitHub Pages 주소를 열거나 위 로컬 서버로 시작하세요. 추적 초기화에 실패한 경우 선택한 선글라스는 고정 스티커로 표시됩니다.
 
 기존 정적 웹 서버 또는 에디터의 Live Server로 `index.html`을 여세요. Python이 설치되어 있다면 프로젝트 폴더에서 다음 명령으로 실행할 수도 있습니다.
 

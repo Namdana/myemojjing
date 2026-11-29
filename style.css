@@ -280,10 +280,6 @@ fieldset { border:0; margin:0; padding:0; min-width:0; }
 .cp-direction-group button.active { background:var(--lime300); border-color:var(--lime700); }
 
 
-.local-file-notice { position:fixed; z-index:40; top:12px; left:50%; transform:translateX(-50%); width:min(520px, calc(100% - 24px)); padding:16px; border:1px solid var(--n300); border-radius:16px; background:var(--n0); box-shadow:0 8px 24px rgba(0,0,0,.12); font-size:13px; }
-.local-file-notice p { margin:6px 0 10px; color:var(--n600); }
-.notice-link { display:inline-block; margin-right:10px; color:var(--n900); font-weight:600; }
-
 /* ── 반응형 ──────────────────────────────────────── */
 /* 양옆 패널 사이 공간이 좁으면 그 공간 가운데에 둔다. */
 @media (max-width:1180px) {
