@@ -27,15 +27,26 @@ const ANIMATIONS = [['none', '없음'], ['shake', '갸우뚱'], ['spin', '빙글
 const FADES = [['none', '없음'], ['in', '페이드 인'], ['out', '페이드 아웃']];
 const EFFECTS = [['original', '오리지널'], ['retro', '레트로'], ['dream', '드림'], ['mono', '모노'], ['dots', '하프톤'], ['ascii', '아스키'], ['pixel', '픽셀']];
 const DURATIONS = [1, 2, 3, 5];
-const MUDO_STICKERS = ['추억 쌓기', '멋스럽다', '뿔꼴이야', '정색 정말 재밌습니다', '아유... 하기 싫어...', '찡긋', '발랄', '...', 'X100']
+// Figma '스티커' 섹션을 2배 크기로 내보낸 이미지 (mudo-01 ~ mudo-46)
+const MUDO_STICKERS = [
+  '추억 쌓기', '멋스럽다', '별꼴이야', '정색 정말 재밌습니다', '아유... 하기 싫어...', '찡긋', '발랄', '...', 'X100', '그냥 놀고 싶습니다',
+  '알게 뭐야 지금 내가 신나는데', '좋아', '꿈은 없고요 그냥 놀고 싶습니다', '미친 듯이 먹자꾸나!', '사람 많아 사람 많아', '구매결정 사X3 이거 사!X4',
+  '뭘 망설여 지갑 열어', '밥줘!', '신난다', '속터져', '망했다', '놀아보자', '깜찍', '뿌듯', '더덩실', '짜증', '크읍...', '억지 미소', '해골', '군침',
+  '맛있당~', '아는 게 없으니', '헛웃음', '얏싸 야무지게 혼자 먹어야지~', '눈물 가득 흑흑흑', '그새 요즘 조금 나태해졌어요', '안 나가고 집에만 있을 겁니다!',
+  '후회 없이 한 번 놀다갑시다', '지금 거의 거렁뱅이예요', '창피해 죽겠네 배 나와가지고', '상사를 때리면 안 되는데...', '아이 해이츠 유!', '어이쿠 뒷목이야',
+  '소름 쫙...', '정신차려 이 각박한 세상속에서', '행복 찾으러 출발~'
+]
   .map((name, i) => ({ kind: 'image', name, src: `assets/ui/stickers/mudo-${String(i + 1).padStart(2, '0')}.png` }));
+// 같은 섹션에 있던 무도 아닌 이미지는 소품으로 (props-01 ~ props-03)
+const PROP_IMAGES = ['소주', '네?', '밤티님 죄송한데 진짜 아름다우세요']
+  .map((name, i) => ({ kind: 'image', name, src: `assets/ui/stickers/props-${String(i + 1).padStart(2, '0')}.png` }));
 const EMOJIS = ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','😉','😊','😇','🥰','😍','🤩','😘','😋','😛','😜','🤪','😎','🤓','🥳','😏','😒','😞','😢','😭','😤','😡','🤯','😳','🥺','😱','🤔','🤭','😴','🙄','😬','🫠']
   .map(symbol => ({ kind: 'emoji', name: symbol, symbol }));
 const LIBRARY = STICKER_LIBRARY.map((asset, index) => ({ kind: 'library', name: asset.name, index }));
 const CATEGORIES = [
-  ['all', '전체', () => [...MUDO_STICKERS, ...LIBRARY, ...EMOJIS]],
+  ['all', '전체', () => [...MUDO_STICKERS, ...PROP_IMAGES, ...LIBRARY, ...EMOJIS]],
   ['mudo', '무한도전', () => MUDO_STICKERS],
-  ['props', '소품', () => LIBRARY],
+  ['props', '소품', () => [...PROP_IMAGES, ...LIBRARY]],
   ['emoji', '기본 이모지', () => EMOJIS],
 ];
 
