@@ -92,6 +92,13 @@ const show = (selector, visible) => { $(selector).hidden = !visible; };
 const memo = {};
 function renderOnce(name, key, build) { if (memo[name] !== key) { memo[name] = key; build(); } }
 const locked = () => recorder.busy || recorder.phase === 'done';
+// 카메라를 켜거나 영상을 불러오기 전에는 스티커·이미지·효과를 넣지 않는다.
+const hasSource = () => camera.on;
+function needSource(what = '스티커를 추가할') {
+  if (hasSource()) return false;
+  showToast('warning', `카메라를 켜거나 영상을 불러온 뒤에 ${what} 수 있어요.`);
+  return true;
+}
 function refreshCanvas() { emoji.drawComposition(); render(); }
 
 // 캔버스용 웹폰트는 실제로 내려받은 뒤에 다시 그려야 반영된다.
@@ -242,7 +249,7 @@ function renderStickers() {
 
 // 캔버스에 올렸으면 true를 돌려준다.
 async function addSticker(item) {
-  if (locked() || loadingSticker) return false;
+  if (locked() || loadingSticker || needSource()) return false;
   loadingSticker = true;
   try {
     let sticker;
@@ -266,6 +273,7 @@ async function addSticker(item) {
 }
 
 async function addImageFiles(files) {
+  if (needSource()) return;
   for (const file of files) {
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) { emoji.setError('10MB 이하의 PNG, JPG, WebP 이미지를 선택해 주세요.'); continue; }
     const item = { kind: 'upload', name: file.name, src: URL.createObjectURL(file) };
@@ -275,7 +283,7 @@ async function addImageFiles(files) {
   }
   render();
 }
-$('#upload-image').onclick = () => $('#image-file').click();
+$('#upload-image').onclick = () => { if (!needSource()) $('#image-file').click(); };
 $('#image-file').onchange = event => { const files = [...event.target.files]; event.target.value = ''; addImageFiles(files); };
 $('#face-follow').onchange = event => { emoji.followFace = event.target.checked; emoji.faceTracker.reset(); refreshCanvas(); };
 $('#face-retry').onclick = () => { emoji.faceTracker.retry(); refreshCanvas(); };
@@ -305,9 +313,9 @@ function effectOption(value, label, active, onclick, thumb) {
 }
 function renderEffects() {
   $('#animations').replaceChildren(...ANIMATIONS.map(([value, label]) => effectOption(value, label, emoji.animation === value,
-    () => { if (locked()) return; emoji.animation = value; playPreview(); }, `assets/ui/effects/${value}.gif`)));
+    () => { if (locked() || (value !== 'none' && needSource('효과를 넣을'))) return; emoji.animation = value; playPreview(); }, `assets/ui/effects/${value}.gif`)));
   $('#fades').replaceChildren(...FADES.map(([value, label]) => effectOption(value, label, value === 'none' ? emoji.fade === 'none' : fadeHas(value),
-    () => { if (!locked()) setFade(value); }, `assets/ui/effects/fade-${value}.gif`)));
+    () => { if (locked() || (value !== 'none' && needSource('효과를 넣을'))) return; setFade(value); }, `assets/ui/effects/fade-${value}.gif`)));
 }
 
 // ── 필터 패널 ───────────────────────────────────────────────────────
@@ -513,6 +521,8 @@ function render() {
   }
   if (ui.panel === 'sticker') {
     renderOnce('stickers', `${ui.stickerCategory}|${ui.stickersExpanded}|${ui.myStickers.length}`, renderStickers);
+    $('#panel-sticker').classList.toggle('no-source', !hasSource());
+    show('#sticker-source-hint', !hasSource());
     const hasGlasses = emoji.stickers.some(item => item.isFaceGlasses);
     const tracker = emoji.faceTracker;
     const messages = { idle: '카메라를 켜거나 영상을 불러오면 눈 위치를 찾아요.', loading: '얼굴 추적을 준비하는 중…', searching: '얼굴을 찾는 중… 얼굴이 보이지 않으면 선글라스가 숨겨져요.', tracking: emoji.glassesRenderer?.failed ? '눈 위치를 따라가는 중 · 이미지 모드' : '눈 위치와 고개 방향을 따라가는 중', error: tracker.error };
@@ -521,7 +531,11 @@ function render() {
     $('#face-status').textContent = !emoji.followFace ? '직접 편집 모드 · 선글라스를 드래그해 옮기세요.' : messages[tracker.status];
     show('#face-retry', emoji.followFace && tracker.status === 'error' && location.protocol !== 'file:');
   }
-  if (ui.panel === 'effect') renderOnce('effects', `${emoji.animation}|${emoji.fade}`, renderEffects);
+  if (ui.panel === 'effect') {
+    renderOnce('effects', `${emoji.animation}|${emoji.fade}`, renderEffects);
+    $('#panel-effect').classList.toggle('no-source', !hasSource());
+    show('#effect-source-hint', !hasSource());
+  }
   if (ui.panel === 'filter') { renderOnce('filters', effect.type, renderFilterGrid); renderStrength(); }
 
   // 촬영 패널: 빈 화면 → 촬영 → 미리보기(재촬영 · GIF 저장)

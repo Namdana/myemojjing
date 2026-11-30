@@ -36,7 +36,7 @@ class EmojiManager {
     this.faceTracker = new FaceTracker(() => this.onChange());
     this.glassesRenderer = null;
     this.mode = 'edit';
-    this.animation = 'pop';
+    this.animation = 'none';
     this.fade = 'both';
     this.motionPreview = false;
     this.previewStarted = 0;
