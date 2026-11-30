@@ -42,10 +42,14 @@ const PROP_IMAGES = ['소주', '네?', '밤티님 죄송한데 진짜 아름다�
   .map((name, i) => ({ kind: 'image', name, src: `assets/ui/stickers/props-${String(i + 1).padStart(2, '0')}.png` }));
 const EMOJIS = ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','😉','😊','😇','🥰','😍','🤩','😘','😋','😛','😜','🤪','😎','🤓','🥳','😏','😒','😞','😢','😭','😤','😡','🤯','😳','🥺','😱','🤔','🤭','😴','🙄','😬','🫠']
   .map(symbol => ({ kind: 'emoji', name: symbol, symbol }));
-const LIBRARY = STICKER_LIBRARY.map((asset, index) => ({ kind: 'library', name: asset.name, index }));
+const LIBRARY_ALL = STICKER_LIBRARY.map((asset, index) => ({ kind: 'library', name: asset.name, index, ar: !!asset.faceTracking }));
+// AR 스티커(얼굴 등을 따라가는 요소)는 따로 탭으로 모은다. 캔버스에는 한 번에 하나만 올린다.
+const AR_STICKERS = LIBRARY_ALL.filter(item => item.ar);
+const LIBRARY = LIBRARY_ALL.filter(item => !item.ar);
 const CATEGORIES = [
-  ['all', '전체', () => [...MUDO_STICKERS, ...PROP_IMAGES, ...LIBRARY, ...EMOJIS]],
+  ['all', '전체', () => [...MUDO_STICKERS, ...AR_STICKERS, ...PROP_IMAGES, ...LIBRARY, ...EMOJIS]],
   ['mudo', '무한도전', () => MUDO_STICKERS],
+  ['ar', 'AR 스티커', () => AR_STICKERS],
   ['props', '소품', () => [...PROP_IMAGES, ...LIBRARY]],
   ['emoji', '기본 이모지', () => EMOJIS],
 ];
@@ -94,6 +98,7 @@ function renderOnce(name, key, build) { if (memo[name] !== key) { memo[name] = k
 const locked = () => recorder.busy || recorder.phase === 'done';
 // 카메라를 켜거나 영상을 불러오기 전에는 스티커·이미지·효과를 넣지 않는다.
 const hasSource = () => camera.on;
+const isAR = sticker => !!sticker.isFaceGlasses;
 function needSource(what = '스티커를 추가할') {
   if (hasSource()) return false;
   showToast('warning', `카메라를 켜거나 영상을 불러온 뒤에 ${what} 수 있어요.`);
@@ -250,16 +255,21 @@ function renderStickers() {
 // 캔버스에 올렸으면 true를 돌려준다.
 async function addSticker(item) {
   if (locked() || loadingSticker || needSource()) return false;
+  // 같은 AR 스티커가 이미 있으면 새로 만들지 않고 그걸 고른다.
+  const sameAR = item.ar && emoji.stickers.find(s => isAR(s) && s.libraryIndex === item.index);
+  if (sameAR) { emoji.editor?.select(sameAR); showToast('warning', 'AR 스티커는 하나만 넣을 수 있어요.'); refreshCanvas(); return false; }
   loadingSticker = true;
   try {
     let sticker;
     if (item.kind === 'emoji') { sticker = new Caption(item.symbol, true); sticker.x = sticker.y = 240; }
-    else if (item.kind === 'library') sticker = await makeLibrarySticker(item.index);
+    else if (item.kind === 'library') { sticker = await makeLibrarySticker(item.index); sticker.libraryIndex = item.index; }
     else {
       const image = new Image(); image.src = item.src; await image.decode();
       sticker = new ImageSticker(image);
     }
     if (locked()) return false;
+    // 다른 AR 스티커를 고르면 기존 것을 바꿔 끼운다.
+    if (isAR(sticker)) emoji.stickers = emoji.stickers.filter(s => !isAR(s));
     emoji.stickers.push(sticker);
     emoji.editor?.select(sticker);
     emoji.setError('');
@@ -385,6 +395,47 @@ $('#shutter').onclick = () => {
 $('#send-backward').onclick = () => emoji.editor?.reorder(-1);
 $('#bring-forward').onclick = () => emoji.editor?.reorder(1);
 $('#delete-element').onclick = () => { emoji.editor?.remove(); refreshCanvas(); };
+
+// 얼굴을 따라가는 선글라스는 캔버스에서 집기 어려워서 따로 지우는 버튼을 둔다.
+$('#remove-glasses').onclick = () => {
+  if (locked()) return;
+  if (emoji.editor?.selected?.isFaceGlasses) emoji.editor.select(null);
+  emoji.stickers = emoji.stickers.filter(item => !item.isFaceGlasses);
+  emoji.faceTracker.reset();
+  refreshCanvas();
+};
+
+// AR 스티커(얼굴 추적 등) 목록: 캔버스에서 집을 수 없으니 여기서 골라 뒤로·앞으로·삭제를 쓴다.
+const faceLayers = () => emoji.stickers.filter(isAR);
+function renderFaceLayers() {
+  const items = faceLayers();
+  $('#face-layers').replaceChildren(el('span', { class: 'face-layers-title' }, 'AR 스티커'), ...items.map((item, i) => {
+    const active = emoji.editor?.selected === item;
+    return el('button', { type: 'button', role: 'option', class: `face-layer${active ? ' active' : ''}`, 'aria-selected': active,
+      onclick: () => { if (!locked()) emoji.editor?.select(active ? null : item); } },
+    el('img', { src: item.image.src, alt: '' }), `선글라스${items.length > 1 ? ` ${i + 1}` : ''}`);
+  }));
+}
+
+// 전체 삭제: 실수로 누르지 않도록 3초 안에 한 번 더 눌러야 지운다.
+let clearArmed = null;
+function disarmClear() { clearTimeout(clearArmed); clearArmed = null; $('#clear-all').classList.remove('armed'); $('#clear-all').textContent = '전체 삭제'; }
+const hasElements = () => emoji.stickers.length > 0 || !!caption.text.trim();
+$('#clear-all').onclick = () => {
+  if (locked() || !hasElements()) return;
+  if (!clearArmed) {
+    $('#clear-all').classList.add('armed'); $('#clear-all').textContent = '한 번 더 누르면 모두 삭제';
+    clearArmed = setTimeout(disarmClear, 3000);
+    return;
+  }
+  disarmClear();
+  emoji.editor?.select(null);
+  emoji.stickers = [];
+  caption.text = '';
+  emoji.faceTracker.reset();
+  refreshCanvas();
+  showToast('success', '캔버스의 문구와 스티커를 모두 지웠어요.');
+};
 
 // ── 내 이모지 (저장한 GIF 목록) ────────────────────────────────────
 const myEmojis = [];   // { id, blob, url, createdAt } 최신순
@@ -566,6 +617,11 @@ function render() {
   show('#shutter-tip', !!tip); $('#shutter-tip').textContent = tip || '';
   const selected = emoji.editor?.selected;
   show('#layer-tools', !!selected && !lock);
+  show('#canvas-tools', hasElements() && !lock);
+  const faces = faceLayers();
+  show('#face-layers', faces.length > 0 && !lock);
+  if (faces.length && !lock) renderOnce('face-layers', `${faces.length}|${faces.indexOf(selected)}`, renderFaceLayers);
+  if (clearArmed && (lock || !hasElements())) disarmClear();
   $('#send-backward').disabled = !emoji.editor?.canReorder(-1);
   $('#bring-forward').disabled = !emoji.editor?.canReorder(1);
 

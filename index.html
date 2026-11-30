@@ -62,6 +62,7 @@
               <div class="face-tools" id="face-tools" hidden>
                 <label class="check"><input type="checkbox" id="face-follow" checked> 선글라스 눈에 맞추기</label>
                 <button type="button" id="face-retry" class="text-button" hidden>추적 다시 시도</button>
+                <button type="button" id="remove-glasses" class="text-button danger">선글라스 지우기</button>
                 <p id="face-status" class="hint" role="status"></p>
               </div>
             </section>
@@ -154,6 +155,10 @@
               <button type="button" id="send-backward">뒤로</button>
               <button type="button" id="bring-forward">앞으로</button>
               <button type="button" id="delete-element">삭제</button>
+            </div>
+            <div id="face-layers" class="face-layers" role="listbox" aria-label="AR 스티커" hidden></div>
+            <div id="canvas-tools" class="layer-tools canvas-tools" hidden>
+              <button type="button" id="clear-all">전체 삭제</button>
             </div>
           </div>
           <progress id="capture-progress" max="100" value="0" hidden></progress>

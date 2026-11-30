@@ -227,7 +227,17 @@ fieldset { border:0; margin:0; padding:0; min-width:0; }
 .layer-tools { position:absolute; z-index:3; top:10px; right:10px; display:flex; gap:2px; padding:3px; border-radius:10px; background:rgba(23,23,23,.72); backdrop-filter:blur(6px); }
 .layer-tools button { padding:4px 9px; border-radius:7px; color:var(--n0); font-size:12px; font-weight:500; }
 .layer-tools button:hover:not(:disabled) { background:rgba(255,255,255,.14); }
-#delete-element { color:#ff8b8b; }
+#delete-element, #clear-all { color:#ff8b8b; }
+.canvas-tools { right:auto; left:10px; }
+/* 얼굴 등을 따라가는 AR 스티커는 캔버스에서 집을 수 없어 오른쪽 목록으로 고른다. */
+.face-layers { position:absolute; z-index:3; top:50px; right:10px; display:flex; flex-direction:column; gap:4px; padding:6px; border-radius:10px; background:rgba(23,23,23,.72); backdrop-filter:blur(6px); }
+.face-layers-title { padding:0 4px 2px; font-size:11px; font-weight:600; color:rgba(255,255,255,.6); }
+.face-layer { display:flex; align-items:center; gap:6px; padding:4px 8px 4px 4px; border-radius:7px; border:1px solid transparent; color:var(--n0); font-size:12px; font-weight:500; text-align:left; }
+.face-layer:hover { background:rgba(255,255,255,.14); }
+.face-layer.active { border-color:var(--lime700, #c5e83c); background:rgba(255,255,255,.18); }
+.face-layer img { width:32px; height:20px; object-fit:contain; }
+#clear-all.armed { background:#e5484d; color:var(--n0); }
+.text-button.danger { color:#e5484d; align-self:flex-start; }
 
 /* 캔버스 편집 핸들 (CanvasEditor.js) */
 .canvas-editor { position:absolute; inset:0; z-index:2; touch-action:none; user-select:none; }
