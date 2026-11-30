@@ -35,6 +35,7 @@ const LIBRARY = STICKER_LIBRARY.map((asset, index) => ({ kind: 'library', name: 
 const CATEGORIES = [
   ['all', '전체', () => [...MUDO_STICKERS, ...LIBRARY, ...EMOJIS]],
   ['mudo', '무한도전', () => MUDO_STICKERS],
+  ['props', '소품', () => LIBRARY],
   ['emoji', '기본 이모지', () => EMOJIS],
 ];
 
