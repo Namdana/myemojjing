@@ -18,6 +18,8 @@
     <!-- 왼쪽: 로고 + 도구 내비게이션 + 편집 패널 -->
     <aside class="side" aria-label="편집 도구">
       <a href="./" class="logo-card"><img src="assets/ui/logo.svg" alt="MyEmojjing" width="172" height="34"></a>
+      <!-- 모바일: 헤더 오른쪽 '내 이모지' (누르면 갤러리 화면) -->
+      <button type="button" id="mine-open" class="mine-open mobile-only" aria-controls="my-emoji"><img src="assets/ui/icons/archive.svg" alt="" width="20" height="20">내 이모지</button>
       <div class="side-body">
         <nav class="card nav" aria-label="도구">
           <button type="button" class="nav-item" data-panel="text" aria-controls="panel-text"><img src="assets/ui/icons/nav-text.svg" alt="" width="32" height="32"><span>텍스트</span></button>
@@ -123,9 +125,10 @@
     </aside>
 
     <!-- 오른쪽: 내가 저장한 이모지 -->
-    <aside class="my-emoji" aria-labelledby="my-emoji-title">
+    <aside id="my-emoji" class="my-emoji" aria-labelledby="my-emoji-title">
       <div class="card my-emoji-card">
-        <h2 id="my-emoji-title">내 이모지 (<span id="my-emoji-count">0</span>)</h2>
+        <header class="my-emoji-header"><button type="button" id="mine-back" class="mine-back mobile-only" aria-label="만들기로 돌아가기"><img src="assets/ui/icons/arrow-left.svg" alt="" width="24" height="24"></button><h2 id="my-emoji-title">내 이모지 (<span id="my-emoji-count">0</span>)</h2></header>
+        <p id="my-emoji-sub" class="my-emoji-sub mobile-only">최근 저장한 순서예요</p>
         <ul id="my-emoji-list" class="my-emoji-list" hidden></ul>
         <div id="my-emoji-empty" class="my-emoji-empty">
           <img src="assets/ui/illustrations/empty-box.png" alt="" width="102" height="68">
@@ -144,7 +147,7 @@
             <img id="result-gif" hidden alt="완성된 GIF 이모지">
             <div id="invite" class="camera-start">
               <img src="assets/ui/illustrations/camera-start.png" alt="" width="120" height="109">
-              <h2>움직이는 이모지, 지금 만들어볼까요?</h2>
+              <h2>움직이는 이모지,<br class="mobile-br"> 지금 만들어볼까요?</h2>
               <p>카메라를 켜거나 영상으로 시작해보세요.</p>
               <button type="button" id="camera-on" class="button lime">카메라 켜기</button>
             </div>
@@ -185,11 +188,78 @@
           </div>
           <div id="result-actions" class="result-actions" role="group" aria-label="만든 GIF" hidden>
             <button type="button" id="retake" class="button"><img src="assets/ui/icons/refresh.svg" alt="" width="20" height="20">재촬영</button>
-            <button type="button" id="save-gif" class="button lime"><img src="assets/ui/icons/download.svg" alt="" width="20" height="20"><span id="save-gif-label">GIF 저장</span></button>
+            <button type="button" id="save-gif" class="button lime"><img src="assets/ui/icons/archive.svg" alt="" width="20" height="20"><span id="save-gif-label">내 이모지에 저장</span></button>
           </div>
         </div>
       </section>
+      <!-- 모바일: 촬영 결과 아래 안내 -->
+      <div id="result-hint" class="result-hint" hidden>
+        <strong>마음에 드는 결과를 저장해 보세요</strong>
+        <p>아래 도구로 텍스트·스티커·효과를 더할 수 있어요.</p>
+      </div>
     </main>
+
+    <!-- 내 이모지: 더보기 메뉴 (썸네일 ⋯ / 뷰어 ⋯ 에서 같이 쓴다) -->
+    <div id="more-menu" class="more-menu" role="menu" aria-labelledby="more-menu-title" hidden>
+      <header class="dl-header mobile-only"><h2 id="more-menu-title">이 이모지</h2><button type="button" class="panel-close" id="more-close" aria-label="메뉴 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+      <button type="button" class="menu-item" data-action="share" role="menuitem"><img src="assets/ui/icons/share.svg" alt="" width="24" height="24">공유하기</button>
+      <button type="button" class="menu-item danger" data-action="delete" role="menuitem"><img src="assets/ui/icons/trash-red.svg" alt="" width="24" height="24">삭제하기</button>    </div>
+
+    <!-- 모바일: 바텀시트(크기 선택 · 메뉴) 뒤를 어둡게 -->
+    <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+
+    <!-- 내 이모지: GIF 크기 선택 후 다운로드 -->
+    <div id="download-modal" class="download-modal" role="dialog" aria-modal="false" aria-labelledby="download-title" hidden>
+      <header class="dl-header"><h2 id="download-title">GIF 크기 선택</h2><button type="button" class="panel-close" id="download-close" aria-label="GIF 크기 선택 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+      <div class="size-options" role="radiogroup" aria-label="GIF 크기">
+        <label class="size-option" data-size="128">
+          <input type="radio" name="gif-size" value="128">
+          <span class="size-preview small"><img src="assets/ui/download/size-pill-reaction.png" alt="" width="36" height="22"><img src="assets/ui/download/size-pill-add.png" alt="" width="30" height="22"></span>
+          <span class="size-info"><strong>128 × 128px</strong>
+            <span class="platforms"><span><img src="assets/ui/download/platform-slack.png" alt="" width="12" height="12">슬랙</span><span><img src="assets/ui/download/platform-discord.png" alt="" width="12" height="12">디스코드</span></span>
+          </span>
+        </label>
+        <label class="size-option" data-size="480">
+          <input type="radio" name="gif-size" value="480" checked>
+          <span class="size-preview large"><span class="size-time">오늘 6:19</span><img src="assets/ui/download/size-chat-cat.png" alt="" width="74" height="74"></span>
+          <span class="size-info"><strong>480 × 480px</strong>
+            <span class="platforms"><span><img src="assets/ui/download/platform-message.png" alt="" width="12" height="12">메시지</span><span><img src="assets/ui/download/platform-kakaotalk.png" alt="" width="12" height="12">카카오톡</span></span>
+          </span>
+        </label>
+      </div>
+      <p id="download-note" class="hint" hidden></p>
+      <button type="button" id="download-confirm" class="button lime"><img src="assets/ui/icons/download.svg" alt="" width="20" height="20">GIF 다운로드</button>
+    </div>
+
+    <!-- 내 이모지: 크게 보기 -->
+    <div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-label="내 이모지 크게 보기" hidden>
+      <div class="viewer-actions" role="toolbar" aria-label="선택한 이모지">
+        <button type="button" id="viewer-more" class="round-dark" aria-label="더보기"><img src="assets/ui/icons/dots-white.svg" alt="" width="20" height="20"></button>
+        <button type="button" id="viewer-share" class="pill-dark"><img src="assets/ui/icons/share-white.svg" alt="" width="20" height="20">공유</button>
+        <button type="button" id="viewer-download" class="pill-lime"><img src="assets/ui/icons/download.svg" alt="" width="20" height="20"><span class="desktop-word">GIF </span>다운로드</button>
+        <span class="viewer-divider" aria-hidden="true"></span>
+        <button type="button" id="viewer-close" class="round-dark" aria-label="닫기"><img src="assets/ui/icons/x-white.svg" alt="" width="20" height="20"></button>
+      </div>
+      <div class="viewer-main">
+        <button type="button" id="viewer-prev" class="round-dark viewer-nav prev" aria-label="이전 이모지"><img src="assets/ui/icons/chevron-right-white.svg" alt="" width="20" height="20"></button>
+        <img id="viewer-image" class="viewer-image" alt="내가 만든 GIF 이모지">
+        <button type="button" id="viewer-next" class="round-dark viewer-nav next" aria-label="다음 이모지"><img src="assets/ui/icons/chevron-right-white.svg" alt="" width="20" height="20"></button>
+      </div>
+      <div id="viewer-strip" class="viewer-strip" role="listbox" aria-label="내 이모지 목록"></div>
+      <span id="viewer-count" class="viewer-count" aria-live="polite"></span>
+    </div>
+
+    <!-- 내 이모지: 삭제 확인 -->
+    <div id="confirm" class="confirm-backdrop" hidden>
+      <div class="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+        <h2 id="confirm-title">이 이모지를 삭제할까요?</h2>
+        <p id="confirm-desc">삭제하면 되돌릴 수 없어요.</p>
+        <div class="confirm-actions">
+          <button type="button" id="confirm-cancel" class="button gray">취소</button>
+          <button type="button" id="confirm-ok" class="button red">삭제</button>
+        </div>
+      </div>
+    </div>
 
     <p id="toast" class="toast" role="status" aria-live="polite" hidden><img id="toast-icon" src="assets/ui/icons/toast-success.svg" alt="" width="22" height="22"><span id="toast-text"></span></p>
   </div>

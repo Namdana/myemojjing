@@ -234,3 +234,49 @@ async function encodeGif(frames, size, durationMs, onProgress, isCancelled) {
   out.byte(0x3b);   // 파일 끝
   return out.toUint8Array();
 }
+
+// ── 크기 줄이기 ─────────────────────────────────────────────────────
+const SMALL_GIF_SIZE = 128;   // 슬랙·디스코드 이모지 권장 크기
+
+// RGBA 프레임(ArrayBuffer) 목록을 정사각형 target 크기로 줄인다.
+function resizeFrames(frames, size, target) {
+  const source = document.createElement('canvas');
+  source.width = source.height = size;
+  const sourceContext = source.getContext('2d');
+  const output = document.createElement('canvas');
+  output.width = output.height = target;
+  const context = output.getContext('2d', { willReadFrequently: true });
+  context.imageSmoothingQuality = 'high';
+  return frames.map(buffer => {
+    sourceContext.putImageData(new ImageData(new Uint8ClampedArray(buffer), size, size), 0, 0);
+    context.clearRect(0, 0, target, target);
+    context.drawImage(source, 0, 0, target, target);
+    return context.getImageData(0, 0, target, target).data.buffer;
+  });
+}
+
+// 이미 저장된 GIF를 target 크기로 다시 만든다. ImageDecoder가 있는 브라우저(크롬·엣지 등)에서만 된다.
+const canResizeGif = () => typeof window.ImageDecoder === 'function';
+async function resizeGifBlob(blob, target) {
+  if (!canResizeGif()) throw new Error('이 브라우저에서는 GIF 크기를 바꿀 수 없어요.');
+  const decoder = new ImageDecoder({ data: await blob.arrayBuffer(), type: 'image/gif' });
+  await decoder.tracks.ready;
+  const count = decoder.tracks.selectedTrack.frameCount;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = target;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.imageSmoothingQuality = 'high';
+  const frames = [];
+  let durationMs = 0;
+  for (let i = 0; i < count; i++) {
+    const { image } = await decoder.decode({ frameIndex: i });
+    durationMs += (image.duration || 100000) / 1000;
+    context.clearRect(0, 0, target, target);
+    context.drawImage(image, 0, 0, target, target);
+    image.close();
+    frames.push(context.getImageData(0, 0, target, target).data.buffer);
+  }
+  decoder.close();
+  const bytes = await encodeGif(frames, target, durationMs, () => {}, () => false);
+  return new Blob([bytes], { type: 'image/gif' });
+}

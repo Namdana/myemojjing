@@ -113,13 +113,55 @@ function loadFont(family) {
 }
 
 // ── 패널 전환 ───────────────────────────────────────────────────────
+// 모바일(좁은 화면)에서는 패널이 바텀시트로 캔버스를 가리므로 처음엔 닫아 둔다.
+const mobileQuery = window.matchMedia('(max-width:960px)');
+if (mobileQuery.matches) ui.panel = null;
+// 넓은 화면으로 바뀌면 모바일 전용 '내 이모지' 시트는 닫는다 (넓은 화면에선 항상 오른쪽에 보인다).
+mobileQuery.addEventListener?.('change', event => { if (!event.matches && ui.panel === 'mine') { ui.panel = null; render(); } });
+
+// 모바일 바텀시트는 닫을 때 아래로 미끄러져 내려간 뒤에 숨긴다.
+let sheetClosing = null; // { node, timer }
+function openSheetNode() {
+  if (ui.panel === 'mine') return $('#my-emoji .my-emoji-card');
+  return ui.panel ? document.querySelector(`.panel[data-panel="${ui.panel}"]`) : null;
+}
+function cancelSheetClose() {
+  if (!sheetClosing) return;
+  clearTimeout(sheetClosing.timer);
+  sheetClosing.node.classList.remove('sheet-closing');
+  sheetClosing = null;
+}
+function closePanel() {
+  if (picker.isOpen) picker.close();
+  if (sheetClosing) return;
+  const node = openSheetNode();
+  const animate = mobileQuery.matches && node && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!animate) { ui.panel = null; render(); return; }
+  node.classList.add('sheet-closing');
+  const finish = () => { cancelSheetClose(); ui.panel = null; render(); };
+  sheetClosing = { node, timer: setTimeout(finish, 220) };
+}
 function openPanel(name) {
-  ui.panel = ui.panel === name ? null : name;
+  cancelSheetClose();
+  if (ui.panel === name) { closePanel(); return; }
+  ui.panel = name;
   if (picker.isOpen) picker.close();
   render();
 }
 for (const button of document.querySelectorAll('.nav-item')) button.onclick = () => openPanel(button.dataset.panel);
-for (const button of document.querySelectorAll('.panel-close')) if (button.id !== 'cp-close') button.onclick = () => { ui.panel = null; if (picker.isOpen) picker.close(); render(); };
+for (const button of document.querySelectorAll('.panel-close')) if (button.id !== 'cp-close') button.onclick = () => closePanel();
+// 모바일: 헤더의 '내 이모지' → 갤러리 화면, ← 로 돌아온다.
+$('#mine-open').onclick = () => openPanel('mine');
+$('#mine-back').onclick = () => closePanel();
+// 모바일 편집 시트 아래쪽 [편집 완료]
+for (const panel of document.querySelectorAll('.panel'))
+  panel.append(el('button', { type: 'button', class: 'button lime sheet-done', onclick: () => closePanel() }, '편집 완료'));
+// 모바일: 시트 바깥을 누르면 닫는다. 위쪽 미리보기(캔버스)는 편집할 수 있게 그대로 둔다.
+document.addEventListener('pointerdown', event => {
+  if (!mobileQuery.matches || !ui.panel || sheetClosing) return;
+  const keep = '.panel, .my-emoji-card, .nav, .stage, .color-picker, .toast, .more-menu, .download-modal, .sheet-backdrop, .viewer, .confirm-backdrop';
+  if (!event.target.closest?.(keep)) closePanel();
+});
 
 // ── 텍스트 패널 ─────────────────────────────────────────────────────
 function renderPresets() {
@@ -438,7 +480,7 @@ $('#clear-all').onclick = () => {
 };
 
 // ── 내 이모지 (저장한 GIF 목록) ────────────────────────────────────
-const myEmojis = [];   // { id, blob, url, createdAt } 최신순
+const myEmojis = [];   // { id, blob, small?, url, createdAt } 최신순  (small: 128×128 GIF)
 let savedResult = null; // 지금 미리보기 중인 GIF를 이미 저장했으면 그 Blob
 
 function renderMyEmojis() {
@@ -446,48 +488,183 @@ function renderMyEmojis() {
   show('#my-emoji-empty', !myEmojis.length);
   show('#my-emoji-list', !!myEmojis.length);
   $('#my-emoji-list').replaceChildren(...myEmojis.map((item, index) => {
-    const download = el('button', { type: 'button', class: 'download-button', 'aria-label': `${myEmojis.length - index}번째 이모지 GIF 다운로드`, onclick: () => downloadEmoji(item, download) },
+    const label = `${myEmojis.length - index}번째 이모지`;
+    const open = el('button', { type: 'button', class: 'thumb-open', 'aria-label': `${label} 크게 보기`, onclick: () => openViewer(item) },
+      el('img', { src: item.url, alt: '', loading: 'lazy' }));
+    const more = el('button', { type: 'button', class: 'more-button', 'aria-label': `${label} 더보기`, 'aria-haspopup': 'menu', 'aria-expanded': 'false',
+      onclick: () => openMoreMenu(item, more, ['share', 'delete']) }, img(ICON('dots-white'), 20));
+    const download = el('button', { type: 'button', class: 'download-button', 'aria-label': `${label} GIF 다운로드`, onclick: () => openDownload(item, download) },
       img(ICON('download-white'), 20));
-    const remove = el('button', { type: 'button', class: 'delete-button', 'aria-label': `${myEmojis.length - index}번째 이모지 삭제`, onclick: () => deleteEmoji(item) },
-      img(ICON('x-white'), 20));
-    return el('li', { class: 'emoji-thumb' }, el('img', { src: item.url, alt: '내가 만든 GIF 이모지', loading: 'lazy' }), remove, download);
+    return el('li', { class: 'emoji-thumb' }, open, more, download);
   }));
 }
 
 function addMyEmoji(item) {
   myEmojis.unshift({ ...item, url: URL.createObjectURL(item.blob) });
   renderMyEmojis();
+  if (viewer.item) renderViewer();
 }
 
 // 파일 이름에 만든 시각을 넣어 여러 개를 받아도 겹치지 않게 한다.
-function fileName(createdAt) {
+function fileName(createdAt, suffix = '') {
   const d = new Date(createdAt), pad = n => String(n).padStart(2, '0');
-  return `myemojjing-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.gif`;
+  return `myemojjing-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}${suffix}.gif`;
 }
 
-async function downloadEmoji(item, button) {
-  if (button.classList.contains('loading')) return;
-  button.classList.add('loading');
-  button.querySelector('img').src = ICON('progress');
-  try {
-    const link = el('a', { href: item.url, download: fileName(item.createdAt) });
-    document.body.append(link); link.click(); link.remove();
-    await new Promise(resolve => setTimeout(resolve, 600));
-  } finally {
-    button.classList.remove('loading');
-    button.querySelector('img').src = ICON('download-white');
+// ── 떠 있는 창 관리: 메뉴 · 크기 선택은 바깥을 누르거나 Esc로 닫는다 ──────
+let popover = null; // { node, anchor, close }
+function closePopover() {
+  if (!popover) return;
+  const { node, anchor } = popover;
+  popover = null;
+  node.hidden = true;
+  $('#sheet-backdrop').hidden = true;
+  anchor?.setAttribute('aria-expanded', 'false');
+}
+// anchor 아래(공간이 없으면 위)에, 오른쪽 끝을 맞춰 띄운다.
+function placePopover(node, anchor) {
+  const rect = anchor.getBoundingClientRect();
+  const box = node.getBoundingClientRect();
+  let left = rect.right - box.width;
+  let top = rect.bottom + 8;
+  if (top + box.height > innerHeight - 8) top = rect.top - box.height - 8;
+  left = Math.max(8, Math.min(left, innerWidth - box.width - 8));
+  top = Math.max(8, Math.min(top, innerHeight - box.height - 8));
+  Object.assign(node.style, { left: `${left}px`, top: `${top}px` });
+}
+function openPopover(node, anchor) {
+  const reopen = popover?.node === node && popover.anchor === anchor;
+  closePopover();
+  if (reopen) return false;   // 같은 버튼을 다시 누르면 닫기만 한다.
+  node.hidden = false;
+  // 모바일에서는 화면 아래 바텀시트로 띄우고 뒤를 어둡게 덮는다 (위치는 CSS가 정한다).
+  $('#sheet-backdrop').hidden = !mobileQuery.matches;
+  placePopover(node, anchor);
+  anchor.setAttribute('aria-expanded', 'true');
+  popover = { node, anchor };
+  return true;
+}
+// 바깥을 눌러 창을 닫은 그 클릭은 창만 닫고, 뒤에 있는 크게 보기 등은 닫지 않는다.
+let dismissedByPointer = false;
+document.addEventListener('pointerdown', event => {
+  dismissedByPointer = false;
+  if (popover && !popover.node.contains(event.target) && !popover.anchor.contains(event.target)) {
+    closePopover();
+    dismissedByPointer = true;
   }
+}, true);
+window.addEventListener('resize', () => { if (popover) placePopover(popover.node, popover.anchor); });
+
+// ⋯ 메뉴: 공유하기 · 삭제하기
+let menuItem = null;
+function openMoreMenu(item, anchor, actions) {
+  menuItem = item;
+  for (const button of $('#more-menu').querySelectorAll('[data-action]')) button.hidden = !actions.includes(button.dataset.action);
+  if (openPopover($('#more-menu'), anchor)) $('#more-menu button:not([hidden])')?.focus();
+}
+$('#more-close').onclick = closePopover;
+$('#more-menu').onclick = event => {
+  const action = event.target.closest('[data-action]')?.dataset.action;
+  if (!action || !menuItem) return;
+  const item = menuItem;
+  closePopover();
+  if (action === 'share') shareEmoji(item);
+  if (action === 'delete') deleteEmoji(item);
+};
+
+// ── 공유 (메시지·카톡 등으로 GIF 파일 보내기) ───────────────────────
+// 시스템 공유 창 바깥을 눌러 닫으면 그 클릭이 페이지에도 전달될 수 있어,
+// 공유 창이 떠 있는 동안과 닫힌 직후엔 크게 보기 배경 클릭을 무시한다.
+let sharing = false;
+let shareClosedAt = -Infinity;
+const justShared = () => sharing || performance.now() - shareClosedAt < 500;
+async function shareEmoji(item) {
+  const file = new File([item.blob], fileName(item.createdAt), { type: 'image/gif' });
+  if (navigator.canShare?.({ files: [file] })) {
+    sharing = true;
+    try { await navigator.share({ files: [file], title: 'MyEmojjing' }); }
+    catch (error) { if (error.name !== 'AbortError') { console.error('공유 실패:', error); showToast('error', '공유하지 못했어요. 다시 시도해 주세요.'); } }
+    finally { sharing = false; shareClosedAt = performance.now(); }
+    return;
+  }
+  // 파일 공유를 못 하는 브라우저(대부분의 PC)는 내려받아서 직접 첨부하게 한다.
+  saveFile(item.blob, fileName(item.createdAt));
+  showToast('warning', '이 브라우저는 바로 공유가 안 돼서 GIF를 내려받았어요. 메신저에 첨부해 보내 주세요.');
+}
+
+function saveFile(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = el('a', { href: url, download: name });
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ── 다운로드: 크기 선택 (128×128 슬랙·디스코드 / 480×480 메시지·카톡) ──────
+let downloadItem = null;
+function openDownload(item, anchor) {
+  downloadItem = item;
+  const small = $('#download-modal input[value="128"]');
+  const canSmall = !!item.small || canResizeGif();
+  small.disabled = !canSmall;
+  if (!canSmall) $('#download-modal input[value="480"]').checked = true;
+  $('#download-note').textContent = canSmall ? '' : '예전에 저장한 이모지라 이 브라우저에서는 128×128로 바꿀 수 없어요.';
+  show('#download-note', !canSmall);
+  if (openPopover($('#download-modal'), anchor)) $('#download-modal input:checked')?.focus();
+}
+$('#download-close').onclick = closePopover;
+$('#download-confirm').onclick = async () => {
+  const item = downloadItem;
+  if (!item) return;
+  const button = $('#download-confirm');
+  const size = $('#download-modal input:checked').value;
+  button.disabled = true;
+  try {
+    let blob = item.blob;
+    if (size === '128') {
+      if (!item.small) {
+        item.small = await resizeGifBlob(item.blob, SMALL_GIF_SIZE);
+        GifStorage.setSmall(item.id, item.small).catch(error => console.warn('128 GIF 보관 실패:', error));
+      }
+      blob = item.small;
+    }
+    saveFile(blob, fileName(item.createdAt, size === '128' ? '-128' : ''));
+    closePopover();
+    showToast('success', '다운로드를 시작했어요');
+  } catch (error) {
+    console.error('GIF 다운로드 실패:', error);
+    showToast('error', 'GIF를 내려받지 못했어요. 다시 시도해 주세요.');
+  } finally { button.disabled = false; }
+};
+
+// ── 삭제 (확인 모달) ────────────────────────────────────────────────
+function confirmDelete() {
+  return new Promise(resolve => {
+    const done = answer => { $('#confirm').hidden = true; document.removeEventListener('keydown', onKey, true); resolve(answer); };
+    const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); done(false); } };
+    $('#confirm-cancel').onclick = () => done(false);
+    $('#confirm-ok').onclick = () => done(true);
+    $('#confirm').onclick = event => { if (event.target === $('#confirm')) done(false); };
+    document.addEventListener('keydown', onKey, true);
+    $('#confirm').hidden = false;
+    $('#confirm-cancel').focus();
+  });
 }
 
 async function deleteEmoji(item) {
-  if (!confirm('이 이모지를 삭제할까요? 삭제하면 되돌릴 수 없어요.')) return;
+  if (!(await confirmDelete())) return;
   try {
     await GifStorage.remove(item.id);
-    myEmojis.splice(myEmojis.indexOf(item), 1);
+    const index = myEmojis.indexOf(item);
+    myEmojis.splice(index, 1);
     URL.revokeObjectURL(item.url);
     // 지금 미리보기 중인 GIF를 지웠으면 다시 저장할 수 있게 한다.
     if (savedResult === item.blob) savedResult = null;
+    if (viewer.item === item) {
+      if (myEmojis.length) viewer.item = myEmojis[Math.min(index, myEmojis.length - 1)];
+      else closeViewer();
+    }
     renderMyEmojis();
+    if (viewer.item) renderViewer();
     render();
     showToast('success', '이모지를 삭제했어요.');
   } catch (error) {
@@ -496,16 +673,88 @@ async function deleteEmoji(item) {
   }
 }
 
+// ── 크게 보기 (뷰어) ────────────────────────────────────────────────
+const viewer = { item: null, opener: null };
+function openViewer(item) {
+  closePopover();
+  viewer.item = item;
+  viewer.opener = document.activeElement;
+  $('#viewer').hidden = false;
+  renderViewer();
+  $('#viewer-close').focus();
+}
+function closeViewer() {
+  closePopover();
+  viewer.item = null;
+  $('#viewer').hidden = true;
+  viewer.opener?.focus?.();
+}
+function moveViewer(step) {
+  const index = myEmojis.indexOf(viewer.item) + step;
+  if (index < 0 || index >= myEmojis.length) return;
+  closePopover();
+  viewer.item = myEmojis[index];
+  renderViewer();
+}
+function renderViewer() {
+  const item = viewer.item;
+  if (!item) return;
+  const index = myEmojis.indexOf(item);
+  const image = $('#viewer-image');
+  if (image.getAttribute('src') !== item.url) { image.src = item.url; image.style.animation = 'none'; void image.offsetWidth; image.style.animation = ''; }
+  $('#viewer-prev').disabled = index <= 0;
+  $('#viewer-next').disabled = index >= myEmojis.length - 1;
+  $('#viewer-count').textContent = `${index + 1} / ${myEmojis.length}`;
+  const strip = $('#viewer-strip');
+  strip.replaceChildren(...myEmojis.map((entry, i) => el('button', {
+    type: 'button', role: 'option', class: `strip-thumb${entry === item ? ' active' : ''}`, 'aria-selected': entry === item, 'aria-label': `${i + 1}번째 이모지`,
+    onclick: () => { closePopover(); viewer.item = entry; renderViewer(); },
+  }, el('img', { src: entry.url, alt: '' }))));
+  strip.classList.toggle('overflow', strip.scrollWidth > strip.clientWidth + 1);
+  strip.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+}
+$('#viewer-close').onclick = closeViewer;
+$('#viewer-prev').onclick = () => moveViewer(-1);
+$('#viewer-next').onclick = () => moveViewer(1);
+$('#viewer-share').onclick = () => viewer.item && shareEmoji(viewer.item);
+$('#viewer-download').onclick = () => viewer.item && openDownload(viewer.item, $('#viewer-download'));
+$('#viewer-more').onclick = () => viewer.item && openMoreMenu(viewer.item, $('#viewer-more'), ['delete']);
+// 이미지 바깥 어두운 곳을 누르면 닫는다.
+$('#viewer').addEventListener('click', event => {
+  if (dismissedByPointer) { dismissedByPointer = false; return; }
+  if (justShared()) return;
+  if (event.target === $('#viewer')) closeViewer();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && popover) { event.stopImmediatePropagation(); const anchor = popover.anchor; closePopover(); anchor?.focus(); return; }
+  if (!viewer.item || !$('#confirm').hidden) return;
+  // 뷰어가 떠 있는 동안 캔버스 단축키(Delete 등)는 막는다.
+  if (['Delete', 'Backspace'].includes(event.key)) event.stopImmediatePropagation();
+  if (event.key === 'Escape') { event.stopImmediatePropagation(); closeViewer(); }
+  if (event.key === 'ArrowLeft') { event.preventDefault(); moveViewer(-1); }
+  if (event.key === 'ArrowRight') { event.preventDefault(); moveViewer(1); }
+}, true);
+// 모바일: 뷰어에서 좌우로 밀어서 넘긴다.
+let swipeStart = null;
+$('#viewer-image').addEventListener('pointerdown', event => { swipeStart = { x: event.clientX, y: event.clientY }; });
+$('#viewer-image').addEventListener('pointerup', event => {
+  if (!swipeStart) return;
+  const dx = event.clientX - swipeStart.x, dy = event.clientY - swipeStart.y;
+  swipeStart = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) moveViewer(dx < 0 ? 1 : -1);
+});
+
+// ── 결과 저장 ───────────────────────────────────────────────────────
 async function saveCurrentGif() {
   if (recorder.phase !== 'done' || !recorder.blob || savedResult === recorder.blob) return;
-  const blob = recorder.blob;
+  const blob = recorder.blob, small = recorder.blobSmall;
   $('#save-gif').disabled = true;
   // 저장이 오래 걸리면 지연 안내를 먼저 띄운다.
   const slow = setTimeout(() => showToast('warning', '저장이 지연되고 있어요.'), 2000);
   try {
-    addMyEmoji({ ...(await GifStorage.add(blob)), blob });
+    addMyEmoji({ ...(await GifStorage.add(blob, small)), blob });
     savedResult = blob;
-    showToast('success', 'GIF가 저장되었습니다.');
+    showToast('success', '내 이모지에 저장했어요');
   } catch (error) {
     console.error('GIF 저장 실패:', error);
     showToast('error', 'GIF 저장에 실패했습니다.');
@@ -562,6 +811,9 @@ function render() {
     button.classList.toggle('active', on); button.setAttribute('aria-pressed', on);
   }
   for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.dataset.panel !== ui.panel;
+  document.body.dataset.panel = ui.panel || '';
+  // 모바일: 편집 시트가 열리면 위에는 작은 미리보기만 둔다.
+  document.body.classList.toggle('editing', !!ui.panel && ui.panel !== 'mine');
   $('.side').classList.toggle('wide', ui.panel === 'sticker');
   $('#controls').disabled = lock;
   if (ui.panel === 'text') {
@@ -606,6 +858,8 @@ function render() {
   $('#capture-controls').classList.toggle('preview', done);
   show('#capture-buttons', !done);
   show('#result-actions', done);
+  show('#result-hint', done);
+  $('.capture').classList.toggle('done', done);
   $('#mirror').disabled = lock || camera.busy || !camera.on;
   $('#mirror').classList.toggle('active', camera.on && camera.mirror);
   $('#switch-camera').disabled = lock || camera.busy;
@@ -631,7 +885,7 @@ function render() {
   else if ($('#result-gif').hasAttribute('src')) $('#result-gif').removeAttribute('src');
   const saved = done && savedResult === recorder.blob;
   $('#save-gif').disabled = !done || saved;
-  $('#save-gif-label').textContent = saved ? '저장됨' : 'GIF 저장';
+  $('#save-gif-label').textContent = saved ? '저장됨' : '내 이모지에 저장';
 
   syncError();
   emoji.editor?.update();

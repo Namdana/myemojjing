@@ -8,6 +8,7 @@ class Recorder {
     this.elapsed = 0;
     this.result = null;
     this.blob = null;
+    this.blobSmall = null;   // 슬랙·디스코드 이모지용 128×128 GIF
     this.resultSize = 0;
     this.extension = 'gif';
     this.purpose = 'export';
@@ -127,13 +128,18 @@ class Recorder {
     });
     if (id !== this.runId) return;
     this.update({ phase: 'encoding', progress: 50 });
+    const cancelled = () => id !== this.runId;
     const bytes = await encodeGif(frames, size, durationMs,
-      progress => { if (id === this.runId) this.update({ progress: 50 + progress / 2 }); },
-      () => id !== this.runId);
-    if (!bytes || id !== this.runId) return;
+      progress => { if (!cancelled()) this.update({ progress: 50 + progress * 0.42 }); }, cancelled);
+    if (!bytes || cancelled()) return;
+    // 같은 프레임을 128×128로 줄여 이모지용 GIF도 함께 만든다.
+    const small = await encodeGif(resizeFrames(frames, size, SMALL_GIF_SIZE), SMALL_GIF_SIZE, durationMs,
+      progress => { if (!cancelled()) this.update({ progress: 92 + progress * 0.08 }); }, cancelled);
+    if (!small || cancelled()) return;
     const blob = new Blob([bytes], { type: 'image/gif' });
+    const blobSmall = new Blob([small], { type: 'image/gif' });
     if (this.result) URL.revokeObjectURL(this.result);
-    this.update({ phase: 'done', blob, result: URL.createObjectURL(blob), resultSize: blob.size, progress: 100, extension: 'gif' });
+    this.update({ phase: 'done', blob, blobSmall, result: URL.createObjectURL(blob), resultSize: blob.size, progress: 100, extension: 'gif' });
   }
 
   fail(message) { this.cancel(); this.onError(message); }
@@ -151,6 +157,6 @@ class Recorder {
   reset() {
     this.cancel();
     if (this.result) URL.revokeObjectURL(this.result);
-    this.update({ phase: 'idle', result: null, blob: null, resultSize: 0, progress: 0, elapsed: 0 });
+    this.update({ phase: 'idle', result: null, blob: null, blobSmall: null, resultSize: 0, progress: 0, elapsed: 0 });
   }
 }
