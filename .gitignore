@@ -1,3 +1,7 @@
 .DS_Store
 __pycache__/
 *.py[cod]
+
+# 로컬 전용 (미리보기 실행 설정 · 작업 스크린샷)
+.claude/
+Claude outputs/
