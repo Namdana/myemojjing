@@ -52,7 +52,7 @@ class HandTracker extends FaceTracker {
   draw(ctx) {
     if (!this.pose) return;
     ctx.save();
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2;
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.strokeStyle = ctx.fillStyle = '#e1fc62';
     for (const { points, fingers } of this.pose) {
@@ -63,7 +63,7 @@ class HandTracker extends FaceTracker {
       }
       for (const tip of Object.values(fingers)) {
         ctx.beginPath();
-        ctx.arc(tip.x, tip.y, 7, 0, Math.PI * 2);
+        ctx.arc(tip.x, tip.y, 5, 0, Math.PI * 2);
         ctx.fill();
       }
     }

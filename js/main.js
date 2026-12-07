@@ -46,10 +46,15 @@ const LIBRARY_ALL = STICKER_LIBRARY.map((asset, index) => ({ kind: 'library', na
 // AR 스티커(얼굴 등을 따라가는 요소)는 따로 탭으로 모은다. 캔버스에는 한 번에 하나만 올린다.
 const AR_STICKERS = LIBRARY_ALL.filter(item => item.ar);
 const LIBRARY = LIBRARY_ALL.filter(item => !item.ar);
+const INTERACTIONS = [
+  { kind: 'interaction', key: 'none', name: '없음', symbol: '⊘' },
+  { kind: 'interaction', key: 'spider-man', name: '스파이더맨', symbol: '🕸️' },
+];
 const CATEGORIES = [
   ['all', '전체', () => [...MUDO_STICKERS, ...AR_STICKERS, ...PROP_IMAGES, ...LIBRARY, ...EMOJIS]],
   ['mudo', '무한도전', () => MUDO_STICKERS],
   ['ar', 'AR 스티커', () => AR_STICKERS],
+  ['interaction', '인터랙션', () => INTERACTIONS],
   ['props', '소품', () => [...PROP_IMAGES, ...LIBRARY]],
   ['emoji', '기본 이모지', () => EMOJIS],
 ];
@@ -328,8 +333,14 @@ $('#font-file').onchange = async event => {
   } catch { status.textContent = '폰트를 열지 못했어요. TTF, OTF, WOFF 파일을 확인해 주세요.'; }
 };
 
+$('#hand-retry').onclick = () => { if (!locked()) { emoji.handTracker.retry(); refreshCanvas(); } };
+
 // ── 스티커 패널 ─────────────────────────────────────────────────────
 function stickerCard(item) {
+  if (item.kind === 'interaction') return el('button', {
+    type: 'button', class: `template-card${emoji.template === item.key ? ' active' : ''}`, 'aria-pressed': emoji.template === item.key,
+    onclick: () => { if (locked()) return; emoji.setTemplate(item.key); refreshCanvas(); },
+  }, el('span', { class: 'template-symbol', 'aria-hidden': 'true' }, item.symbol), el('span', {}, item.name));
   const card = el('button', { type: 'button', class: 'sticker-card', title: item.name, 'aria-label': `${item.name} 스티커 추가`, onclick: () => addSticker(item) });
   if (item.kind === 'emoji') card.textContent = item.symbol;
   else if (item.kind === 'image' || item.kind === 'upload') card.append(el('img', { src: item.src, alt: '', loading: 'lazy' }));
@@ -534,7 +545,7 @@ function renderFaceLayers() {
 // 전체 삭제: 실수로 누르지 않도록 3초 안에 한 번 더 눌러야 지운다.
 let clearArmed = null;
 function disarmClear() { clearTimeout(clearArmed); clearArmed = null; $('#clear-all').classList.remove('armed'); $('#clear-all').textContent = '전체 삭제'; }
-const hasElements = () => emoji.stickers.length > 0 || !!caption.text.trim();
+const hasElements = () => emoji.stickers.length > 0 || !!caption.text.trim() || emoji.template !== 'none';
 $('#clear-all').onclick = () => {
   if (locked() || !hasElements()) return;
   if (!clearArmed) {
@@ -547,8 +558,9 @@ $('#clear-all').onclick = () => {
   emoji.stickers = [];
   caption.text = '';
   emoji.faceTracker.reset();
+  emoji.setTemplate('none');
   refreshCanvas();
-  showToast('success', '캔버스의 문구와 스티커를 모두 지웠어요.');
+  showToast('success', '캔버스의 문구와 스티커, 인터랙션을 모두 지웠어요.');
 };
 
 // ── 내 이모지 (저장한 GIF 목록) ────────────────────────────────────
@@ -694,8 +706,8 @@ $('#download-confirm').onclick = async () => {
   try {
     let blob = item.blob;
     if (size === '128') {
-      if (!item.small) {
-        item.small = await resizeGifBlob(item.blob, SMALL_GIF_SIZE);
+      if (!item.small || item.small.size > SMALL_GIF_MAX_BYTES) {
+        item.small = await resizeGifBlob(item.small || item.blob, SMALL_GIF_SIZE);
         GifStorage.setSmall(item.id, item.small).catch(error => console.warn('128 GIF 보관 실패:', error));
       }
       blob = item.small;
@@ -705,7 +717,7 @@ $('#download-confirm').onclick = async () => {
     showToast('success', 'GIF를 다운로드했어요.');
   } catch (error) {
     console.error('GIF 다운로드 실패:', error);
-    showToast('error', 'GIF를 내려받지 못했어요. 다시 시도해 주세요.');
+    showToast('error', error.message || 'GIF를 내려받지 못했어요. 다시 시도해 주세요.');
   } finally { button.disabled = false; }
 };
 
@@ -889,6 +901,14 @@ function render() {
   $('.side').classList.toggle('wide', ui.panel === 'sticker');
   // 닫기·탭은 쓸 수 있게 내용만 잠근다.
   for (const section of document.querySelectorAll('.panel-section')) section.inert = lock;
+  if (ui.panel === 'sticker') {
+    show('#interaction-tools', ui.stickerCategory === 'interaction');
+    const tracker = emoji.handTracker;
+    const messages = { idle: '카메라를 켜거나 영상을 불러오면 손을 찾아요.', loading: '손 추적을 준비하는 중…', searching: '손을 찾는 중… 손 전체가 화면에 보이게 해 주세요.', tracking: '손을 따라가는 중 · 스파이더맨 포즈로 거미줄을 쏘세요.', error: tracker.error };
+    show('#hand-status', emoji.trackHands);
+    $('#hand-status').textContent = messages[tracker.status];
+    show('#hand-retry', emoji.trackHands && tracker.status === 'error');
+  }
   if (ui.panel === 'text') {
     renderOnce('presets', caption.text, renderPresets);
     renderOnce('fonts', `${caption.fontFamily}|${ui.fontsExpanded}|${ui.customFonts.length}|${mobileQuery.matches}`, renderFonts);
@@ -896,7 +916,7 @@ function render() {
     if ($('#caption').value !== caption.text) $('#caption').value = caption.text;
   }
   if (ui.panel === 'sticker') {
-    renderOnce('stickers', `${ui.stickerCategory}|${ui.stickersExpanded}|${ui.myStickers.length}|${mobileQuery.matches}`, renderStickers);
+    renderOnce('stickers', `${ui.stickerCategory}|${ui.stickersExpanded}|${ui.myStickers.length}|${mobileQuery.matches}|${emoji.template}`, renderStickers);
     $('#panel-sticker').classList.toggle('no-source', !hasSource());
     show('#sticker-source-hint', !hasSource());
     const hasGlasses = emoji.stickers.some(item => item.isFaceGlasses);

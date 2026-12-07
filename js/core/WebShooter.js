@@ -15,7 +15,11 @@ class WebShooter {
     for (const hand of hands || []) {
       if (!hand.spider) continue;
       const wrist = hand.points[0];
-      const near = open.filter(web => web.seen !== now && Math.hypot(web.wrist.x - wrist.x, web.wrist.y - wrist.y) < 160);
+      const distance = web => Math.hypot(web.wrist.x - wrist.x, web.wrist.y - wrist.y);
+      // 검출 결과의 양손 순서는 프레임마다 달라질 수 있다.
+      // 가장 가까운 손목에 연결해야 기존 고정점이 다른 손으로 옮겨 붙지 않는다.
+      const near = open.filter(web => web.seen !== now && distance(web) < 160)
+        .sort((a, b) => distance(a) - distance(b));
       let web = near[0];
       if (!web) { web = { since: now, born: 0, released: 0 }; this.webs.push(web); }
       web.wrist = wrist;

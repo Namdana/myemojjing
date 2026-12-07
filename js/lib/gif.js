@@ -237,6 +237,31 @@ async function encodeGif(frames, size, durationMs, onProgress, isCancelled) {
 
 // ── 크기 줄이기 ─────────────────────────────────────────────────────
 const SMALL_GIF_SIZE = 128;   // 슬랙·디스코드 이모지 권장 크기
+const SMALL_GIF_MAX_BYTES = 128 * 1024;
+const SMALL_GIF_FPS = 10;
+
+// 해상도·색상·재생 길이는 유지하고 프레임 수로 이모지 용량을 맞춘다.
+async function encodeSmallGif(frames, sourceSize, durationMs, onProgress = () => {}, isCancelled = () => false) {
+  if (!frames.length) throw new Error('촬영된 프레임이 없습니다. 다시 촬영해 주세요.');
+  const select = (source, count) => Array.from({ length: count }, (_, i) => source[Math.floor(i * source.length / count)]);
+  let count = Math.min(frames.length, Math.max(2, Math.round(durationMs / 1000 * SMALL_GIF_FPS)));
+  const selected = select(frames, count);
+  const resized = sourceSize === SMALL_GIF_SIZE ? selected : resizeFrames(selected, sourceSize, SMALL_GIF_SIZE);
+  let reported = 0;
+  while (!isCancelled()) {
+    const bytes = await encodeGif(select(resized, count), SMALL_GIF_SIZE, durationMs, progress => {
+      // 재시도하더라도 화면의 진행률이 뒤로 가지 않게 한다.
+      reported = Math.max(reported, Math.min(99, progress));
+      onProgress(reported);
+    }, isCancelled);
+    if (!bytes || isCancelled()) return null;
+    if (bytes.length <= SMALL_GIF_MAX_BYTES) { onProgress(100); return bytes; }
+    const minimum = Math.min(2, resized.length);
+    if (count <= minimum) throw new Error('128KB 이하로 줄이지 못했어요. 더 짧게 촬영해 주세요.');
+    count = Math.max(minimum, Math.min(count - 1, Math.floor(count * SMALL_GIF_MAX_BYTES / bytes.length * .9)));
+  }
+  return null;
+}
 
 // RGBA 프레임(ArrayBuffer) 목록을 정사각형 target 크기로 줄인다.
 function resizeFrames(frames, size, target) {
@@ -277,6 +302,8 @@ async function resizeGifBlob(blob, target) {
     frames.push(context.getImageData(0, 0, target, target).data.buffer);
   }
   decoder.close();
-  const bytes = await encodeGif(frames, target, durationMs, () => {}, () => false);
+  const bytes = target === SMALL_GIF_SIZE
+    ? await encodeSmallGif(frames, target, durationMs)
+    : await encodeGif(frames, target, durationMs, () => {}, () => false);
   return new Blob([bytes], { type: 'image/gif' });
 }

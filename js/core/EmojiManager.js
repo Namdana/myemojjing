@@ -34,7 +34,7 @@ class EmojiManager {
     this.editor = null;
     this.followFace = true;
     this.faceTracker = new FaceTracker(() => this.onChange());
-    this.trackHands = new URLSearchParams(location.search).has('hands'); // 손가락 인식·거미줄: 주소 뒤에 ?hands
+    this.template = 'none';
     this.handTracker = new HandTracker(() => this.onChange());
     this.webShooter = new WebShooter();
     this.glassesRenderer = null;
@@ -169,6 +169,16 @@ class EmojiManager {
   }
 
   // ── 부품 사이 조율 ─────────────────────────────────────────
+
+  get trackHands() { return this.template === 'spider-man'; }
+
+  setTemplate(template) {
+    if (!['none', 'spider-man'].includes(template) || template === this.template) return;
+    this.template = template;
+    this.handTracker.retry();
+    this.webShooter.reset();
+    this.onChange();
+  }
 
   async startCamera(facing = this.camera.facingMode) {
     this.setError('');

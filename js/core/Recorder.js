@@ -86,7 +86,11 @@ class Recorder {
       native.start(100);
       const start = performance.now();
       const durationMs = this.duration * 1000;
-      this.stopTimer = setTimeout(() => { if (native.state === 'recording') native.stop(); }, durationMs);
+      this.stopTimer = setTimeout(() => {
+        if (id !== this.runId || native.state !== 'recording') return;
+        this.update({ elapsed: this.duration, progress: 100 });
+        native.stop();
+      }, durationMs);
       const tick = now => {
         if (id !== this.runId || native.state !== 'recording') return;
         this.elapsed = Math.min((now - start) / 1000, this.duration);
@@ -119,7 +123,7 @@ class Recorder {
             context.drawImage(canvas, 0, 0, size, size);
             frames.push(context.getImageData(0, 0, size, size).data.buffer);
           }
-          this.update({ progress: elapsedMs / durationMs * 50 });
+          this.update({ progress: elapsedMs / durationMs * 100 });
           if (elapsedMs >= durationMs) resolve();
           else requestAnimationFrame(tick);
         } catch (error) { reject(error); }
@@ -127,14 +131,14 @@ class Recorder {
       tick(start);
     });
     if (id !== this.runId) return;
-    this.update({ phase: 'encoding', progress: 50 });
+    this.update({ phase: 'encoding', progress: 0 });
     const cancelled = () => id !== this.runId;
     const bytes = await encodeGif(frames, size, durationMs,
-      progress => { if (!cancelled()) this.update({ progress: 50 + progress * 0.42 }); }, cancelled);
+      progress => { if (!cancelled()) this.update({ progress: progress * 0.84 }); }, cancelled);
     if (!bytes || cancelled()) return;
-    // 같은 프레임을 128×128로 줄여 이모지용 GIF도 함께 만든다.
-    const small = await encodeGif(resizeFrames(frames, size, SMALL_GIF_SIZE), SMALL_GIF_SIZE, durationMs,
-      progress => { if (!cancelled()) this.update({ progress: 92 + progress * 0.08 }); }, cancelled);
+    // 이모지용은 128×128·최대 10fps로 만들고 실제 용량을 128KB 이하로 맞춘다.
+    const small = await encodeSmallGif(frames, size, durationMs,
+      progress => { if (!cancelled()) this.update({ progress: 84 + progress * 0.16 }); }, cancelled);
     if (!small || cancelled()) return;
     const blob = new Blob([bytes], { type: 'image/gif' });
     const blobSmall = new Blob([small], { type: 'image/gif' });

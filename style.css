@@ -114,6 +114,12 @@ fieldset { border:0; margin:0; padding:0; min-width:0; }
 .swatch.active .fill.has-bg { background-image:url('assets/ui/icons/check.svg'), var(--swatch-bg) !important; background-size:24px, cover; }
 .swatch-custom .fill { background:conic-gradient(from 90deg, #f04438, #f3754a 6%, #f5a65b 12.5%, #ffe45c 25%, #e2fb68 37.5%, #8be781 44%, #34d399 50%, #69d3c7 56%, #9ed3f5 62.5%, #95a7fa 69%, #8b7bff 75%, #c08be1 81%, #f49ac2 87.5%, #f26f7d 94%, #f04438); }
 
+/* 인터랙션 */
+.template-card { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:108px; padding:12px 6px; border:1px solid var(--n200); border-radius:12px; background:var(--n0); font-size:12px; font-weight:600; }
+.template-card:hover { border-color:var(--n400); }
+.template-card.active { border-color:var(--lime700); background:var(--lime300); }
+.template-card .template-symbol { font-size:32px; line-height:1; }
+
 /* 스티커 */
 .categories { display:flex; gap:6px; flex-wrap:wrap; }
 .category { height:32px; min-width:52px; padding:6px 8px; border-radius:8px; border:1px solid var(--n200); background:var(--n0); font-size:12px; font-weight:500; line-height:1.4; }

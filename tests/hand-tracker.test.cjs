@@ -68,3 +68,49 @@ test('포즈를 유지하면 쏘고, 잠깐 놓친 건 무시하고, 풀면 사�
   shooter.update(null, 2700);
   assert.equal(shooter.webs.length, 0);
 });
+
+function spiderAt(x) {
+  const points = posed([9, 13]).map(p => ({ x: p.x + x - 240, y: p.y }));
+  return { ...HandTracker.handFromLandmarks(points, 480, 480, false), spider: true };
+}
+
+test('발사한 뒤 손을 움직여도 거미줄 중심은 화면의 같은 점에 고정된다', () => {
+  const shooter = new WebShooter();
+  shooter.update([spiderAt(200)], 1000);
+  shooter.update([spiderAt(200)], 1150);
+  const web = shooter.webs[0];
+  const hit = { ...web.hit };
+  shooter.update([spiderAt(260)], 1200);
+  assert.equal(shooter.webs[0], web);
+  assert.deepEqual({ ...web.hit }, hit);
+  assert.equal(web.wrist.x, 260);
+  assert.equal(web.born, 1150);
+});
+
+test('양손 검출 순서가 바뀌어도 각 손과 거미줄의 연결은 유지된다', () => {
+  const shooter = new WebShooter();
+  shooter.update([spiderAt(180), spiderAt(300)], 1000);
+  shooter.update([spiderAt(180), spiderAt(300)], 1150);
+  const [left, right] = shooter.webs;
+  shooter.update([spiderAt(305), spiderAt(185)], 1200);
+  assert.equal(left.wrist.x, 185);
+  assert.equal(right.wrist.x, 305);
+  assert.equal(shooter.webs.length, 2);
+});
+
+test('손목 연결선 뒤에 고정점에서 방사형 거미줄과 고리가 그려진다', () => {
+  const shooter = new WebShooter();
+  shooter.update([spiderAt(240)], 1000);
+  shooter.update([spiderAt(240)], 1150);
+  const web = shooter.webs[0];
+  const commands = [];
+  const path = Object.fromEntries(['moveTo', 'lineTo', 'quadraticCurveTo'].map(name =>
+    [name, (...args) => commands.push([name, ...args])]));
+  shooter.addStrand(path, web, 1);
+  assert.deepEqual(commands[0], ['moveTo', web.wrist.x, web.wrist.y]);
+  commands.length = 0;
+  shooter.addWeb(path, web, 1);
+  assert.deepEqual(commands[0], ['moveTo', web.hit.x, web.hit.y]);
+  assert.equal(commands.filter(([name]) => name === 'lineTo').length, web.shape.length);
+  assert.ok(commands.some(([name]) => name === 'quadraticCurveTo'));
+});
