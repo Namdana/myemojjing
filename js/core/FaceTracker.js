@@ -21,9 +21,24 @@ class FaceTracker {
     this.onChange();
   }
 
+  // 손 추적(HandTracker)은 아래 둘과 문구만 바꿔 쓴다.
+  createDetector() {
+    return ml5.faceMesh({
+      runtime: 'tfjs', maxFaces: 1, refineLandmarks: false, flipHorizontal: false,
+      detectorModelUrl: 'assets/models/face-detector/model.json',
+      landmarkModelUrl: 'assets/models/face-mesh/model.json',
+    });
+  }
+  readPose(faces, video) {
+    return FaceTracker.poseFromLandmarks(faces[0]?.keypoints, video.videoWidth, video.videoHeight, this.mirror);
+  }
+  get label() { return '얼굴'; }
+  get loadHint() { return 'GitHub Pages에서 모델 파일이 함께 올라갔는지'; }
+  get fallbackNote() { return ' 선글라스는 고정 표시합니다.'; }
+
   async load() {
     if (window.location?.protocol === 'file:') {
-      this.error = '파일로 직접 열어 추적 모델을 읽을 수 없어요. GitHub Pages 주소 또는 개발용 python3 tools/run_local.py로 실행해 주세요. 선글라스는 고정 표시합니다.';
+      this.error = `파일로 직접 열어 추적 모델을 읽을 수 없어요. GitHub Pages 주소 또는 개발용 python3 tools/run_local.py로 실행해 주세요.${this.fallbackNote}`;
       this.setStatus('error');
       return null;
     }
@@ -31,7 +46,7 @@ class FaceTracker {
     if (!this.loading) {
       this.setStatus('loading');
       this.loading = (async () => {
-        if (!window.ml5) throw new Error('얼굴 추적 라이브러리를 불러오지 못했어요. 새로고침해 주세요.');
+        if (!window.ml5) throw new Error(`${this.label} 추적 라이브러리를 불러오지 못했어요. 새로고침해 주세요.`);
         // Accelerated CPU inference without competing with the p5 WebGL renderer.
         let accelerated = ml5.tf.getBackend() === 'wasm';
         if (!accelerated && window.tf?.wasm) {
@@ -43,19 +58,15 @@ class FaceTracker {
         }
         if (!accelerated) await ml5.tf.setBackend('cpu');
         await ml5.tf.ready();
-        const detector = ml5.faceMesh({
-          runtime: 'tfjs', maxFaces: 1, refineLandmarks: false, flipHorizontal: false,
-          detectorModelUrl: 'assets/models/face-detector/model.json',
-          landmarkModelUrl: 'assets/models/face-mesh/model.json',
-        });
+        const detector = this.createDetector();
         await detector.ready;
         this.model = detector;
         this.error = '';
         this.setStatus('searching');
         return detector;
       })().catch(error => {
-        console.error('ml5 FaceMesh:', error);
-        this.error = '얼굴 추적 모델을 읽지 못했어요. 선글라스는 고정 표시합니다. GitHub Pages에서 모델 파일이 함께 올라갔는지 확인한 뒤 다시 시도해 주세요.';
+        console.error(`ml5 ${this.label} 추적:`, error);
+        this.error = `${this.label} 추적 모델을 읽지 못했어요.${this.fallbackNote} ${this.loadHint} 확인한 뒤 다시 시도해 주세요.`;
         this.setStatus('error');
         return null;
       }).finally(() => { this.loading = null; });
@@ -89,7 +100,7 @@ class FaceTracker {
     this.inFlight = true;
     this.inference = this.model.detect(video).then(faces => {
       if (generation !== this.generation) return;
-      const next = FaceTracker.poseFromLandmarks(faces[0]?.keypoints, video.videoWidth, video.videoHeight, this.mirror);
+      const next = this.readPose(faces, video);
       if (next) {
         this.pose = next;
         this.lastSeen = performance.now();
@@ -100,9 +111,9 @@ class FaceTracker {
       }
     }).catch(error => {
       if (generation !== this.generation) return;
-      console.error('얼굴 추적 중단:', error);
+      console.error(`${this.label} 추적 중단:`, error);
       this.pose = null;
-      this.error = '얼굴 추적이 중단됐어요. 다시 시도를 눌러 주세요.';
+      this.error = `${this.label} 추적이 중단됐어요. 다시 시도를 눌러 주세요.`;
       this.setStatus('error');
     }).finally(() => { this.lastInferenceMs = performance.now() - inferenceStarted; this.inFlight = false; });
   }

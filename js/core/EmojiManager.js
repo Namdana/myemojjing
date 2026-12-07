@@ -34,6 +34,9 @@ class EmojiManager {
     this.editor = null;
     this.followFace = true;
     this.faceTracker = new FaceTracker(() => this.onChange());
+    this.trackHands = new URLSearchParams(location.search).has('hands'); // 손가락 인식·거미줄: 주소 뒤에 ?hands
+    this.handTracker = new HandTracker(() => this.onChange());
+    this.webShooter = new WebShooter();
     this.glassesRenderer = null;
     this.mode = 'edit';
     this.animation = 'none';
@@ -98,6 +101,7 @@ class EmojiManager {
     if (!p || !this.source || !this.preview) return;
     const tracking = this.followFace && this.stickers.some(item => item.isFaceGlasses);
     this.faceTracker.tick(this.camera, tracking);
+    this.handTracker.tick(this.camera, this.trackHands);
     if (tracking && this.camera.on && !this.glassesRenderer) {
       this.glassesRenderer = new GlassesRenderer(p, () => this.onChange());
       this.glassesRenderer.load();
@@ -154,6 +158,12 @@ class EmojiManager {
       }
       item.draw(p);
       ctx.restore();
+    }
+    if (this.trackHands) {
+      const now = performance.now();
+      this.webShooter.update(this.handTracker.pose, now);
+      this.webShooter.draw(p.drawingContext, now);
+      if (!exporting) this.handTracker.draw(p.drawingContext); // 뼈대는 GIF에 넣지 않는다.
     }
     this.editor?.update();
   }
