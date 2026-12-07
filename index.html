@@ -19,7 +19,7 @@
     <aside class="side" aria-label="편집 도구">
       <a href="./" class="logo-card"><img src="assets/ui/logo.svg" alt="MyEmojjing" width="172" height="34"></a>
       <!-- 모바일: 헤더 오른쪽 '내 이모지' (누르면 갤러리 화면) -->
-      <button type="button" id="mine-open" class="mine-open mobile-only" aria-controls="my-emoji"><img src="assets/ui/icons/archive.svg" alt="" width="20" height="20">내 이모지</button>
+      <button type="button" id="mine-open" class="mine-open mobile-only" aria-controls="my-emoji"><img src="assets/ui/icons/archive.svg" alt="" width="24" height="24">내 이모지</button>
       <div class="side-body">
         <nav class="card nav" aria-label="도구">
           <button type="button" class="nav-item" data-panel="text" aria-controls="panel-text"><img src="assets/ui/icons/nav-text.svg" alt="" width="32" height="32"><span>텍스트</span></button>
@@ -32,22 +32,22 @@
         <fieldset id="controls" class="panels">
           <!-- 텍스트 -->
           <section class="card panel" id="panel-text" data-panel="text" hidden>
-            <header class="panel-header"><h2>텍스트</h2><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
-            <section class="panel-section">
+            <header class="panel-header"><h2>텍스트</h2><div class="sheet-tabs mobile-only" role="tablist" aria-label="텍스트 편집"><button type="button" role="tab" data-tab="phrase">문구</button><button type="button" role="tab" data-tab="font">폰트</button><button type="button" role="tab" data-tab="color">컬러</button></div><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+            <section class="panel-section" data-tab-section="phrase">
               <h3>추천 문구</h3>
               <div id="presets" class="chips"></div>
             </section>
-            <section class="panel-section">
+            <section class="panel-section" data-tab-section="phrase">
               <h3><label for="caption">문구</label></h3>
               <textarea id="caption" class="textarea" maxlength="60" rows="2" placeholder="아이찡입니다~!&#10;아이찡이에여~"></textarea>
             </section>
-            <section class="panel-section">
+            <section class="panel-section" data-tab-section="font">
               <h3>폰트</h3>
               <div id="fonts" class="font-grid"></div>
               <input type="file" id="font-file" accept=".ttf,.otf,.woff,.woff2" hidden>
               <p id="font-status" class="hint" role="status" hidden></p>
             </section>
-            <section class="panel-section">
+            <section class="panel-section" data-tab-section="color">
               <h3>텍스트 컬러</h3>
               <div id="colors" class="swatches"></div>
             </section>
@@ -55,8 +55,8 @@
 
           <!-- 스티커 -->
           <section class="card panel panel-wide" id="panel-sticker" data-panel="sticker" hidden>
-            <header class="panel-header"><h2>스티커</h2><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
-            <section class="panel-section sticker-browser">
+            <header class="panel-header"><h2>스티커</h2><div class="sheet-tabs mobile-only" role="tablist" aria-label="스티커 편집"><button type="button" role="tab" data-tab="sticker">스티커</button><button type="button" role="tab" data-tab="mine">내 스티커</button></div><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+            <section class="panel-section sticker-browser" data-tab-section="sticker">
               <p id="sticker-source-hint" class="hint" hidden>카메라를 켜거나 영상을 불러오면 스티커를 추가할 수 있어요.</p>
               <h3>카테고리</h3>
               <div id="sticker-categories" class="categories" role="tablist" aria-label="스티커 카테고리"></div>
@@ -68,7 +68,7 @@
                 <p id="face-status" class="hint" role="status"></p>
               </div>
             </section>
-            <section class="panel-section">
+            <section class="panel-section" data-tab-section="mine">
               <h3>내 스티커</h3>
               <div id="my-stickers" class="sticker-grid my-stickers" hidden></div>
               <button type="button" id="upload-image" class="dropzone">
@@ -81,13 +81,13 @@
 
           <!-- 효과 -->
           <section class="card panel" id="panel-effect" data-panel="effect" hidden>
-            <header class="panel-header"><h2>효과</h2><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+            <header class="panel-header"><h2>효과</h2><div class="sheet-tabs mobile-only" role="tablist" aria-label="효과 편집"><button type="button" role="tab" data-tab="motion">움직임 효과</button><button type="button" role="tab" data-tab="entrance">등장 효과</button></div><button type="button" class="panel-close" aria-label="패널 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
             <p id="effect-source-hint" class="hint" hidden>카메라를 켜거나 영상을 불러오면 효과를 넣을 수 있어요.</p>
-            <section class="panel-section">
+            <section class="panel-section" data-tab-section="motion">
               <h3>움직임 효과</h3>
               <div id="animations" class="effect-grid"></div>
             </section>
-            <section class="panel-section">
+            <section class="panel-section" data-tab-section="entrance">
               <h3>등장 효과</h3>
               <div id="fades" class="effect-grid"></div>
             </section>
@@ -127,8 +127,7 @@
     <!-- 오른쪽: 내가 저장한 이모지 -->
     <aside id="my-emoji" class="my-emoji" aria-labelledby="my-emoji-title">
       <div class="card my-emoji-card">
-        <header class="my-emoji-header"><button type="button" id="mine-back" class="mine-back mobile-only" aria-label="만들기로 돌아가기"><img src="assets/ui/icons/arrow-left.svg" alt="" width="24" height="24"></button><h2 id="my-emoji-title">내 이모지 (<span id="my-emoji-count">0</span>)</h2></header>
-        <p id="my-emoji-sub" class="my-emoji-sub mobile-only">최근 저장한 순서예요</p>
+        <header class="my-emoji-header"><button type="button" id="mine-back" class="mine-back mobile-only" aria-label="만들기로 돌아가기"><img src="assets/ui/icons/arrow.svg" alt="" width="24" height="24"></button><h2 id="my-emoji-title">내 이모지 (<span id="my-emoji-count">0</span>)</h2></header>
         <ul id="my-emoji-list" class="my-emoji-list" hidden></ul>
         <div id="my-emoji-empty" class="my-emoji-empty">
           <img src="assets/ui/illustrations/empty-box.png" alt="" width="102" height="68">
@@ -192,20 +191,15 @@
           </div>
         </div>
       </section>
-      <!-- 모바일: 촬영 결과 아래 안내 -->
-      <div id="result-hint" class="result-hint" hidden>
-        <strong>마음에 드는 결과를 저장해 보세요</strong>
-        <p>아래 도구로 텍스트·스티커·효과를 더할 수 있어요.</p>
-      </div>
     </main>
 
     <!-- 내 이모지: 더보기 메뉴 (썸네일 ⋯ / 뷰어 ⋯ 에서 같이 쓴다) -->
-    <div id="more-menu" class="more-menu" role="menu" aria-labelledby="more-menu-title" hidden>
-      <header class="dl-header mobile-only"><h2 id="more-menu-title">이 이모지</h2><button type="button" class="panel-close" id="more-close" aria-label="메뉴 닫기"><img src="assets/ui/icons/x.svg" alt="" width="24" height="24"></button></header>
+    <div id="more-menu" class="more-menu" role="menu" aria-label="이모지 메뉴" hidden>
       <button type="button" class="menu-item" data-action="share" role="menuitem"><img src="assets/ui/icons/share.svg" alt="" width="24" height="24">공유하기</button>
-      <button type="button" class="menu-item danger" data-action="delete" role="menuitem"><img src="assets/ui/icons/trash-red.svg" alt="" width="24" height="24">삭제하기</button>    </div>
+      <button type="button" class="menu-item danger" data-action="delete" role="menuitem"><img src="assets/ui/icons/trash-red.svg" alt="" width="24" height="24">삭제하기</button>
+    </div>
 
-    <!-- 모바일: 바텀시트(크기 선택 · 메뉴) 뒤를 어둡게 -->
+    <!-- 모바일: 크기 선택 바텀시트 뒤를 어둡게 -->
     <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
 
     <!-- 내 이모지: GIF 크기 선택 후 다운로드 -->
@@ -235,8 +229,8 @@
     <div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-label="내 이모지 크게 보기" hidden>
       <div class="viewer-actions" role="toolbar" aria-label="선택한 이모지">
         <button type="button" id="viewer-more" class="round-dark" aria-label="더보기"><img src="assets/ui/icons/dots-white.svg" alt="" width="20" height="20"></button>
-        <button type="button" id="viewer-share" class="pill-dark"><img src="assets/ui/icons/share-white.svg" alt="" width="20" height="20">공유</button>
-        <button type="button" id="viewer-download" class="pill-lime"><img src="assets/ui/icons/download.svg" alt="" width="20" height="20"><span class="desktop-word">GIF </span>다운로드</button>
+        <button type="button" id="viewer-share" class="pill-white"><img src="assets/ui/icons/share.svg" alt="" width="20" height="20">공유</button>
+        <button type="button" id="viewer-download" class="pill-lime"><img src="assets/ui/icons/download.svg" alt="" width="20" height="20">GIF 다운로드</button>
         <span class="viewer-divider" aria-hidden="true"></span>
         <button type="button" id="viewer-close" class="round-dark" aria-label="닫기"><img src="assets/ui/icons/x-white.svg" alt="" width="20" height="20"></button>
       </div>

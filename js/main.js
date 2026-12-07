@@ -117,7 +117,7 @@ function loadFont(family) {
 const mobileQuery = window.matchMedia('(max-width:960px)');
 if (mobileQuery.matches) ui.panel = null;
 // 넓은 화면으로 바뀌면 모바일 전용 '내 이모지' 시트는 닫는다 (넓은 화면에선 항상 오른쪽에 보인다).
-mobileQuery.addEventListener?.('change', event => { if (!event.matches && ui.panel === 'mine') { ui.panel = null; render(); } });
+mobileQuery.addEventListener?.('change', event => { if (!event.matches && ui.panel === 'mine') ui.panel = null; render(); });
 
 // 모바일 바텀시트는 닫을 때 아래로 미끄러져 내려간 뒤에 숨긴다.
 let sheetClosing = null; // { node, timer }
@@ -146,6 +146,7 @@ function openPanel(name) {
   if (ui.panel === name) { closePanel(); return; }
   ui.panel = name;
   if (picker.isOpen) picker.close();
+  for (const panel of document.querySelectorAll('.panel')) setSheetTall(panel, false);
   render();
 }
 for (const button of document.querySelectorAll('.nav-item')) button.onclick = () => openPanel(button.dataset.panel);
@@ -153,10 +154,74 @@ for (const button of document.querySelectorAll('.panel-close')) if (button.id !=
 // 모바일: 헤더의 '내 이모지' → 갤러리 화면, ← 로 돌아온다.
 $('#mine-open').onclick = () => openPanel('mine');
 $('#mine-back').onclick = () => closePanel();
-// 모바일 편집 시트 아래쪽 [편집 완료]
-for (const panel of document.querySelectorAll('.panel'))
-  panel.append(el('button', { type: 'button', class: 'button lime sheet-done', onclick: () => closePanel() }, '편집 완료'));
-// 모바일: 시트 바깥을 누르면 닫는다. 위쪽 미리보기(캔버스)는 편집할 수 있게 그대로 둔다.
+// 모바일 편집 시트 높이: 텍스트·스티커는 목록을 스크롤하거나 핸들을 올리면 중간 높이까지 커진다.
+// 핸들을 내리면 원래 높이로, 더 내리면 닫힌다.
+const canGrow = panel => panel.id === 'panel-text' || panel.id === 'panel-sticker';
+function setSheetTall(panel, tall) {
+  panel.style.height = panel.style.transform = '';
+  panel.classList.remove('sheet-dragging');
+  panel.classList.toggle('sheet-tall', tall && canGrow(panel));
+  if (!tall) panel.scrollTop = 0;
+}
+for (const panel of document.querySelectorAll('.panel')) {
+  const header = panel.querySelector('.panel-header');
+  header.prepend(el('span', { class: 'sheet-handle mobile-only', 'aria-hidden': 'true' }));
+  panel.addEventListener('scroll', () => {
+    if (mobileQuery.matches && panel.scrollTop > 4) panel.classList.toggle('sheet-tall', canGrow(panel));
+  }, { passive: true });
+  // 목록 맨 위에서 더 끌어내리면 원래 높이로 줄인다.
+  let pull = null;
+  panel.addEventListener('touchstart', event => {
+    const inList = !event.target.closest('.panel-header, input, textarea');
+    pull = inList && panel.scrollTop <= 0 && panel.classList.contains('sheet-tall') ? event.touches[0] : null;
+  }, { passive: true });
+  panel.addEventListener('touchmove', event => {
+    if (!pull) return;
+    const dx = event.touches[0].clientX - pull.clientX, dy = event.touches[0].clientY - pull.clientY;
+    if (dy > 40 && dy > Math.abs(dx)) { pull = null; setSheetTall(panel, false); }
+  }, { passive: true });
+  // 핸들(시트 위쪽)을 잡고 끌기
+  let drag = null;
+  header.addEventListener('pointerdown', event => {
+    if (mobileQuery.matches && !sheetClosing && event.isPrimary) drag = { y: event.clientY, height: panel.offsetHeight, tall: panel.classList.contains('sheet-tall'), moved: false };
+  });
+  window.addEventListener('pointermove', event => {
+    if (!drag || !event.isPrimary) return;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.abs(dy) < 8) return;
+      drag.moved = true;
+      header.setPointerCapture(event.pointerId);
+      panel.classList.add('sheet-dragging');
+    }
+    if (dy < 0 && canGrow(panel)) { panel.style.height = `${drag.height - dy}px`; panel.style.transform = ''; }
+    else { panel.style.height = ''; panel.style.transform = `translateY(${Math.max(0, dy)}px)`; }
+  });
+  const endDrag = event => {
+    if (!drag || !event.isPrimary) return;
+    const { moved, tall, y } = drag, dy = event.clientY - y;
+    drag = null;
+    if (!moved) return;
+    if (event.type === 'pointercancel') setSheetTall(panel, tall);
+    else if (dy < -30) setSheetTall(panel, true);
+    else if (dy > (tall ? 180 : 60)) { panel.classList.remove('sheet-dragging'); closePanel(); }
+    else setSheetTall(panel, tall && dy < 40);
+  };
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+}
+// 모바일 편집 시트 위쪽 탭: 고른 탭의 내용만 보여준다 (넓은 화면에선 모두 보인다).
+function selectTab(panel, name) {
+  for (const tab of panel.querySelectorAll('.sheet-tabs button')) tab.setAttribute('aria-selected', tab.dataset.tab === name);
+  for (const section of panel.querySelectorAll('[data-tab-section]')) section.classList.toggle('tab-off', section.dataset.tabSection !== name);
+  panel.scrollTop = 0; // 시트 높이는 그대로 둔다.
+}
+for (const tab of document.querySelectorAll('.sheet-tabs button')) tab.onclick = () => {
+  if (picker.isOpen) picker.close();
+  selectTab(tab.closest('.panel'), tab.dataset.tab);
+};
+for (const tabs of document.querySelectorAll('.sheet-tabs')) selectTab(tabs.closest('.panel'), tabs.firstElementChild.dataset.tab);
+// 모바일: 시트 바깥을 누르면 닫는다. 미리보기(캔버스)는 편집할 수 있게 그대로 둔다.
 document.addEventListener('pointerdown', event => {
   if (!mobileQuery.matches || !ui.panel || sheetClosing) return;
   const keep = '.panel, .my-emoji-card, .nav, .stage, .color-picker, .toast, .more-menu, .download-modal, .sheet-backdrop, .viewer, .confirm-backdrop';
@@ -172,7 +237,9 @@ function renderPresets() {
 }
 
 function renderFonts() {
-  const fonts = ui.fontsExpanded ? [...FONTS, ...MORE_FONTS, ...ui.customFonts] : FONTS;
+  const mobile = mobileQuery.matches; // 모바일은 [내 폰트]를 맨 앞에 두고 모두 보여준다.
+  const expanded = ui.fontsExpanded || mobile;
+  const fonts = expanded ? [...FONTS, ...MORE_FONTS, ...ui.customFonts] : FONTS;
   const cards = fonts.map(([family, name]) => {
     const active = caption.fontFamily === family;
     return el('button', {
@@ -180,11 +247,11 @@ function renderFonts() {
       onclick: () => { if (locked()) return; caption.fontFamily = family; loadFont(family); refreshCanvas(); },
     }, el('span', { class: 'sample', style: `font-family:${family}` }, '마이이모찡'), el('span', { class: 'name' }, name));
   });
-  const extra = ui.fontsExpanded
-    ? el('button', { type: 'button', class: 'more-card vertical', onclick: () => $('#font-file').click() }, el('span', {}, '＋'), el('span', {}, '내 폰트'))
+  const extra = expanded
+    ? el('button', { type: 'button', class: `more-card font-add${mobile ? '' : ' vertical'}`, onclick: () => $('#font-file').click() }, mobile ? img(ICON('plus'), 16) : el('span', {}, '＋'), el('span', {}, '내 폰트'))
     : el('button', { type: 'button', class: 'more-card', onclick: () => { ui.fontsExpanded = true; render(); } }, img(ICON('arrow-down'), 24), '더보기');
-  $('#fonts').classList.toggle('expanded', ui.fontsExpanded);
-  $('#fonts').replaceChildren(...cards, extra);
+  $('#fonts').classList.toggle('expanded', expanded);
+  $('#fonts').replaceChildren(...(mobile ? [extra, ...cards] : [...cards, extra]));
 }
 
 function colorMatches(entry) {
@@ -286,12 +353,17 @@ function renderStickers() {
   const grid = $('#sticker-grid');
   grid.classList.toggle('emoji', emojiOnly);
   grid.classList.toggle('expanded', ui.stickersExpanded);
-  const visible = ui.stickersExpanded || items.length <= limit + 1 ? items : items.slice(0, limit);
+  // 모바일 시트는 안에서 스크롤하므로 처음부터 모두 보여준다.
+  const visible = mobileQuery.matches || ui.stickersExpanded || items.length <= limit + 1 ? items : items.slice(0, limit);
   const cards = visible.map(stickerCard);
   if (visible.length < items.length) cards.push(el('button', { type: 'button', class: 'more-card vertical', onclick: () => { ui.stickersExpanded = true; render(); } }, img(ICON('arrow-down'), 24), '더보기'));
   grid.replaceChildren(...cards);
   $('#my-stickers').hidden = !ui.myStickers.length;
-  $('#my-stickers').replaceChildren(...ui.myStickers.map(stickerCard));
+  // 모바일: 맨 앞에 [이미지 업로드], 스티커마다 ✕ (넓은 화면에선 숨긴다)
+  const add = el('button', { type: 'button', class: 'more-card vertical sticker-add mobile-only', onclick: () => $('#upload-image').click() }, img(ICON('plus'), 20), '이미지 업로드');
+  $('#my-stickers').replaceChildren(add, ...ui.myStickers.map(item => el('div', { class: 'my-sticker' }, stickerCard(item),
+    el('button', { type: 'button', class: 'my-sticker-remove mobile-only', 'aria-label': `${item.name} 목록에서 지우기`,
+      onclick: () => { ui.myStickers = ui.myStickers.filter(other => other !== item); render(); } }, img(ICON('x-circle'), 20)))));
 }
 
 // 캔버스에 올렸으면 true를 돌려준다.
@@ -489,7 +561,9 @@ function renderMyEmojis() {
   show('#my-emoji-list', !!myEmojis.length);
   $('#my-emoji-list').replaceChildren(...myEmojis.map((item, index) => {
     const label = `${myEmojis.length - index}번째 이모지`;
-    const open = el('button', { type: 'button', class: 'thumb-open', 'aria-label': `${label} 크게 보기`, onclick: () => openViewer(item) },
+    const open = el('button', { type: 'button', class: 'thumb-open', 'aria-label': `${label} 크게 보기`,
+      // 메뉴를 닫으려던 탭이면 열지 않는다.
+      onclick: () => { if (dismissedByPointer) { dismissedByPointer = false; return; } openViewer(item); } },
       el('img', { src: item.url, alt: '', loading: 'lazy' }));
     const more = el('button', { type: 'button', class: 'more-button', 'aria-label': `${label} 더보기`, 'aria-haspopup': 'menu', 'aria-expanded': 'false',
       onclick: () => openMoreMenu(item, more, ['share', 'delete']) }, img(ICON('dots-white'), 20));
@@ -526,7 +600,7 @@ function placePopover(node, anchor) {
   const rect = anchor.getBoundingClientRect();
   const box = node.getBoundingClientRect();
   let left = rect.right - box.width;
-  let top = rect.bottom + 8;
+  let top = rect.bottom + (mobileQuery.matches ? 4 : 8);
   if (top + box.height > innerHeight - 8) top = rect.top - box.height - 8;
   left = Math.max(8, Math.min(left, innerWidth - box.width - 8));
   top = Math.max(8, Math.min(top, innerHeight - box.height - 8));
@@ -537,8 +611,8 @@ function openPopover(node, anchor) {
   closePopover();
   if (reopen) return false;   // 같은 버튼을 다시 누르면 닫기만 한다.
   node.hidden = false;
-  // 모바일에서는 화면 아래 바텀시트로 띄우고 뒤를 어둡게 덮는다 (위치는 CSS가 정한다).
-  $('#sheet-backdrop').hidden = !mobileQuery.matches;
+  // 모바일에서 크기 선택은 바텀시트로 띄우고 뒤를 어둡게 덮는다 (위치는 CSS가 정한다).
+  $('#sheet-backdrop').hidden = !(mobileQuery.matches && node === $('#download-modal'));
   placePopover(node, anchor);
   anchor.setAttribute('aria-expanded', 'true');
   popover = { node, anchor };
@@ -562,7 +636,6 @@ function openMoreMenu(item, anchor, actions) {
   for (const button of $('#more-menu').querySelectorAll('[data-action]')) button.hidden = !actions.includes(button.dataset.action);
   if (openPopover($('#more-menu'), anchor)) $('#more-menu button:not([hidden])')?.focus();
 }
-$('#more-close').onclick = closePopover;
 $('#more-menu').onclick = event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action || !menuItem) return;
@@ -629,7 +702,7 @@ $('#download-confirm').onclick = async () => {
     }
     saveFile(blob, fileName(item.createdAt, size === '128' ? '-128' : ''));
     closePopover();
-    showToast('success', '다운로드를 시작했어요');
+    showToast('success', 'GIF를 다운로드했어요.');
   } catch (error) {
     console.error('GIF 다운로드 실패:', error);
     showToast('error', 'GIF를 내려받지 못했어요. 다시 시도해 주세요.');
@@ -666,7 +739,7 @@ async function deleteEmoji(item) {
     renderMyEmojis();
     if (viewer.item) renderViewer();
     render();
-    showToast('success', '이모지를 삭제했어요.');
+    showToast('success', '이모지가 삭제됐어요.');
   } catch (error) {
     console.error('이모지 삭제 실패:', error);
     showToast('error', '이모지를 삭제하지 못했어요.');
@@ -704,7 +777,7 @@ function renderViewer() {
   if (image.getAttribute('src') !== item.url) { image.src = item.url; image.style.animation = 'none'; void image.offsetWidth; image.style.animation = ''; }
   $('#viewer-prev').disabled = index <= 0;
   $('#viewer-next').disabled = index >= myEmojis.length - 1;
-  $('#viewer-count').textContent = `${index + 1} / ${myEmojis.length}`;
+  $('#viewer-count').textContent = mobileQuery.matches ? `${index + 1}/${myEmojis.length}` : `${index + 1} / ${myEmojis.length}`;
   const strip = $('#viewer-strip');
   strip.replaceChildren(...myEmojis.map((entry, i) => el('button', {
     type: 'button', role: 'option', class: `strip-thumb${entry === item ? ' active' : ''}`, 'aria-selected': entry === item, 'aria-label': `${i + 1}번째 이모지`,
@@ -754,7 +827,7 @@ async function saveCurrentGif() {
   try {
     addMyEmoji({ ...(await GifStorage.add(blob, small)), blob });
     savedResult = blob;
-    showToast('success', '내 이모지에 저장했어요');
+    showToast('success', '내 이모지에 저장했어요.');
   } catch (error) {
     console.error('GIF 저장 실패:', error);
     showToast('error', 'GIF 저장에 실패했습니다.');
@@ -812,18 +885,18 @@ function render() {
   }
   for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.dataset.panel !== ui.panel;
   document.body.dataset.panel = ui.panel || '';
-  // 모바일: 편집 시트가 열리면 위에는 작은 미리보기만 둔다.
   document.body.classList.toggle('editing', !!ui.panel && ui.panel !== 'mine');
   $('.side').classList.toggle('wide', ui.panel === 'sticker');
-  $('#controls').disabled = lock;
+  // 닫기·탭은 쓸 수 있게 내용만 잠근다.
+  for (const section of document.querySelectorAll('.panel-section')) section.inert = lock;
   if (ui.panel === 'text') {
     renderOnce('presets', caption.text, renderPresets);
-    renderOnce('fonts', `${caption.fontFamily}|${ui.fontsExpanded}|${ui.customFonts.length}`, renderFonts);
+    renderOnce('fonts', `${caption.fontFamily}|${ui.fontsExpanded}|${ui.customFonts.length}|${mobileQuery.matches}`, renderFonts);
     renderOnce('colors', `${caption.color}|${caption.gradient}|${caption.gradientEnd}|${caption.gradientDirection}|${ui.customColors.length}`, renderColors);
     if ($('#caption').value !== caption.text) $('#caption').value = caption.text;
   }
   if (ui.panel === 'sticker') {
-    renderOnce('stickers', `${ui.stickerCategory}|${ui.stickersExpanded}|${ui.myStickers.length}`, renderStickers);
+    renderOnce('stickers', `${ui.stickerCategory}|${ui.stickersExpanded}|${ui.myStickers.length}|${mobileQuery.matches}`, renderStickers);
     $('#panel-sticker').classList.toggle('no-source', !hasSource());
     show('#sticker-source-hint', !hasSource());
     const hasGlasses = emoji.stickers.some(item => item.isFaceGlasses);
@@ -858,7 +931,6 @@ function render() {
   $('#capture-controls').classList.toggle('preview', done);
   show('#capture-buttons', !done);
   show('#result-actions', done);
-  show('#result-hint', done);
   $('.capture').classList.toggle('done', done);
   $('#mirror').disabled = lock || camera.busy || !camera.on;
   $('#mirror').classList.toggle('active', camera.on && camera.mirror);
