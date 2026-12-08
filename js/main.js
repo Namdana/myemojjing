@@ -104,6 +104,7 @@ function renderOnce(name, key, build) { if (memo[name] !== key) { memo[name] = k
 const locked = () => recorder.busy || recorder.phase === 'done';
 // 카메라를 켜거나 영상을 불러오기 전에는 스티커·이미지·효과를 넣지 않는다.
 const hasSource = () => camera.on;
+const hasInteractionCamera = () => camera.on && camera.sourceType === 'camera';
 const isAR = sticker => !!sticker.isFaceGlasses;
 function needSource(what = '스티커를 추가할') {
   if (hasSource()) return false;
@@ -346,7 +347,8 @@ $('#hand-retry').onclick = () => {
 function stickerCard(item) {
   if (item.kind === 'interaction') return el('button', {
     type: 'button', class: `template-card${emoji.template === item.key ? ' active' : ''}`, 'aria-pressed': emoji.template === item.key,
-    onclick: () => { if (locked()) return; emoji.setTemplate(item.key); refreshCanvas(); },
+    disabled: !hasInteractionCamera(),
+    onclick: () => { if (locked() || !hasInteractionCamera()) return; emoji.setTemplate(item.key); refreshCanvas(); },
   }, el('span', { class: 'template-symbol', 'aria-hidden': 'true' }, item.symbol), el('span', {}, item.name));
   const card = el('button', { type: 'button', class: 'sticker-card', title: item.name, 'aria-label': `${item.name} 스티커 추가`, onclick: () => addSticker(item) });
   if (item.kind === 'emoji') card.textContent = item.symbol;
@@ -911,10 +913,29 @@ function render() {
   if (ui.panel === 'sticker') {
     show('#interaction-tools', ui.stickerCategory === 'interaction');
     const tracker = emoji.handTracker;
-    const messages = { idle: '카메라를 켜거나 영상을 불러오면 손을 찾아요.', loading: '손 추적을 준비하는 중…', searching: '손을 찾는 중… 손 전체가 화면에 보이게 해 주세요.', tracking: '손을 따라가는 중 · 스파이더맨 포즈로 거미줄을 쏘세요.', error: tracker.error };
-    show('#hand-status', emoji.trackHands);
-    $('#hand-status').textContent = messages[tracker.status];
-    show('#hand-retry', emoji.trackHands && tracker.status === 'error');
+    const hammer = emoji.template === 'mjolnir';
+    const gestures = {
+      idle: ['✋', '손바닥을 펴서 망치를 불러보세요!'],
+      flying: ['✊', '주먹을 쥐어 망치를 잡아보세요!'],
+      ready: ['✊', '주먹을 쥐어 망치를 잡아보세요!'],
+      held: ['🖐️', '주먹을 펴서 망치를 던져보세요!'],
+      thrown: ['🔨', '화면을 향해 날아가요!'],
+      impact: ['💥', '주먹을 쥐었다 펴서 다시 불러보세요!'],
+    };
+    const [symbol, instruction] = !hasInteractionCamera()
+      ? ['📷', '카메라를 켜고 인터랙션을 선택하세요.']
+      : emoji.template === 'none'
+      ? ['✨', '인터랙션을 선택해 보세요!']
+      : hammer ? gestures[emoji.mjolnir.state] : ['🤟', '거미줄 발사 포즈를 취해보세요!'];
+    $('#interaction-gesture').textContent = symbol;
+    $('#interaction-hint').textContent = instruction;
+    const modelFailed = hammer && emoji.mjolnirRenderer?.failed;
+    const messages = { idle: '', loading: '준비 중…', searching: '손 찾는 중…', tracking: '', error: '손 추적을 다시 시도해 주세요.' };
+    const status = modelFailed ? '망치를 불러오지 못했어요.' : messages[tracker.status];
+    const showStatus = hasInteractionCamera() && emoji.trackHands && !!status;
+    $('#hand-status').textContent = showStatus ? status : '';
+    $('#hand-status').style.visibility = showStatus ? 'visible' : 'hidden';
+    $('#hand-retry').style.visibility = hasInteractionCamera() && emoji.trackHands && (tracker.status === 'error' || modelFailed) ? 'visible' : 'hidden';
   }
   if (ui.panel === 'text') {
     renderOnce('presets', caption.text, renderPresets);
@@ -923,7 +944,7 @@ function render() {
     if ($('#caption').value !== caption.text) $('#caption').value = caption.text;
   }
   if (ui.panel === 'sticker') {
-    renderOnce('stickers', `${ui.stickerCategory}|${ui.stickersExpanded}|${ui.myStickers.length}|${mobileQuery.matches}|${emoji.template}`, renderStickers);
+    renderOnce('stickers', `${ui.stickerCategory}|${ui.stickersExpanded}|${ui.myStickers.length}|${mobileQuery.matches}|${emoji.template}|${hasInteractionCamera()}`, renderStickers);
     $('#panel-sticker').classList.toggle('no-source', !hasSource());
     show('#sticker-source-hint', !hasSource());
     const hasGlasses = emoji.stickers.some(item => item.isFaceGlasses);
