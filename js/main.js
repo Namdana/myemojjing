@@ -49,6 +49,7 @@ const LIBRARY = LIBRARY_ALL.filter(item => !item.ar);
 const INTERACTIONS = [
   { kind: 'interaction', key: 'none', name: '없음', symbol: '⊘' },
   { kind: 'interaction', key: 'spider-man', name: '스파이더맨', symbol: '🕸️' },
+  { kind: 'interaction', key: 'mjolnir', name: '묠니르', symbol: '🔨' },
 ];
 const CATEGORIES = [
   ['all', '전체', () => [...MUDO_STICKERS, ...AR_STICKERS, ...PROP_IMAGES, ...LIBRARY, ...EMOJIS]],
@@ -333,7 +334,13 @@ $('#font-file').onchange = async event => {
   } catch { status.textContent = '폰트를 열지 못했어요. TTF, OTF, WOFF 파일을 확인해 주세요.'; }
 };
 
-$('#hand-retry').onclick = () => { if (!locked()) { emoji.handTracker.retry(); refreshCanvas(); } };
+$('#hand-retry').onclick = () => {
+  if (locked()) return;
+  emoji.handTracker.retry();
+  if (emoji.mjolnirRenderer?.failed) { emoji.mjolnirRenderer.graphics?.remove(); emoji.mjolnirRenderer = null; }
+  emoji.draw(emoji.p);
+  refreshCanvas();
+};
 
 // ── 스티커 패널 ─────────────────────────────────────────────────────
 function stickerCard(item) {

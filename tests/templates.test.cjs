@@ -11,7 +11,7 @@ function setup() {
     class Caption {}
     class Recorder {}
   `, context);
-  vm.runInContext(['FaceTracker', 'HandTracker', 'WebShooter', 'EmojiManager']
+  vm.runInContext(['FaceTracker', 'HandTracker', 'WebShooter', 'Mjolnir', 'EmojiManager']
     .map(name => fs.readFileSync(`js/core/${name}.js`, 'utf8')).join('\n') + '\nglobalThis.manager = new EmojiManager();', context);
   return context.manager;
 }
@@ -19,6 +19,7 @@ function setup() {
 test('기본 화면에서는 손 모델을 로드하지 않고 스파이더맨 선택 후에만 추적한다', () => {
   const manager = setup();
   manager.camera.on = true;
+  manager.camera.sourceType = 'camera';
   manager.camera.video = { videoWidth: 480, videoHeight: 480 };
   manager.source = { background() {} };
   manager.preview = {};
@@ -35,6 +36,11 @@ test('기본 화면에서는 손 모델을 로드하지 않고 스파이더맨 �
   manager.setTemplate('none');
   manager.draw({});
   assert.equal(manager.trackHands, false);
+  assert.equal(loads, 1);
+  manager.camera.sourceType = 'file';
+  manager.setTemplate('spider-man');
+  manager.draw({});
+  assert.equal(manager.handInteractionActive, false);
   assert.equal(loads, 1);
 });
 
@@ -53,5 +59,19 @@ test('템플릿 해제 시 거미줄과 손 좌표를 지우고 진행 중이던
   await manager.handTracker.inference;
   assert.equal(manager.handTracker.pose, null);
   manager.setTemplate('spider-man');
+  assert.equal(manager.webShooter.webs.length, 0);
+});
+
+test('묠니르 선택 시 손 추적을 켜고 다른 인터랙션으로 바꾸면 소환 상태를 지운다', () => {
+  const manager = setup();
+  manager.setTemplate('mjolnir');
+  assert.equal(manager.trackHands, true);
+  manager.mjolnir.state = 'held';
+  manager.mjolnir.pose = { x: 240, y: 240 };
+  manager.setTemplate('spider-man');
+  assert.equal(manager.mjolnir.state, 'idle');
+  assert.equal(manager.mjolnir.pose, null);
+  manager.webShooter.webs.push({ born: 1000 });
+  manager.setTemplate('mjolnir');
   assert.equal(manager.webShooter.webs.length, 0);
 });

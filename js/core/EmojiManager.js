@@ -37,6 +37,8 @@ class EmojiManager {
     this.template = 'none';
     this.handTracker = new HandTracker(() => this.onChange());
     this.webShooter = new WebShooter();
+    this.mjolnir = new Mjolnir();
+    this.mjolnirRenderer = null;
     this.glassesRenderer = null;
     this.mode = 'edit';
     this.animation = 'none';
@@ -54,6 +56,8 @@ class EmojiManager {
     this.recorder.beforeRecord = async () => {
       await this.camera.rewind();
       if (this.followFace && this.stickers.some(item => item.isFaceGlasses)) await this.faceTracker.prepare(this.camera);
+      if (this.handInteractionActive) await this.handTracker.prepare(this.camera);
+      if (this.template === 'mjolnir') await this.mjolnirRenderer?.loading;
       this.draw(this.p);
     };
     this.recorder.renderFrame = () => this.draw(this.p);
@@ -101,7 +105,11 @@ class EmojiManager {
     if (!p || !this.source || !this.preview) return;
     const tracking = this.followFace && this.stickers.some(item => item.isFaceGlasses);
     this.faceTracker.tick(this.camera, tracking);
-    this.handTracker.tick(this.camera, this.trackHands);
+    this.handTracker.tick(this.camera, this.handInteractionActive);
+    if (this.template === 'mjolnir' && this.handInteractionActive && !this.mjolnirRenderer) {
+      this.mjolnirRenderer = new MjolnirRenderer(p, () => this.onChange());
+      this.mjolnirRenderer.loading = this.mjolnirRenderer.load();
+    }
     if (tracking && this.camera.on && !this.glassesRenderer) {
       this.glassesRenderer = new GlassesRenderer(p, () => this.onChange());
       this.glassesRenderer.load();
@@ -128,6 +136,14 @@ class EmojiManager {
     const exporting = this.recorder.busy && this.recorder.purpose === 'export';
     const density = exporting ? 1 : this.previewDensity;
     if (p.pixelDensity() !== density) p.pixelDensity(density);
+    const composition = p.drawingContext;
+    composition.save();
+    if (this.template === 'mjolnir') {
+      const shake = this.mjolnir.shake(performance.now());
+      composition.fillStyle = '#191b18';
+      composition.fillRect(0, 0, this.size, this.size);
+      composition.translate(shake.x, shake.y);
+    }
     p.image(this.preview, 0, 0);
     const animating = this.motionPreview || (this.recorder.busy && this.recorder.purpose === 'export');
     const time = this.motionPreview ? ((performance.now() - this.previewStarted) / 1000) % this.recorder.duration : this.recorder.elapsed;
@@ -159,24 +175,34 @@ class EmojiManager {
       item.draw(p);
       ctx.restore();
     }
-    if (this.trackHands) {
+    if (this.handInteractionActive) {
       const now = performance.now();
-      this.webShooter.update(this.handTracker.pose, now);
-      this.webShooter.draw(p.drawingContext, now);
+      if (this.template === 'spider-man') {
+        this.webShooter.update(this.handTracker.pose, now);
+        this.webShooter.draw(p.drawingContext, now);
+      } else if (this.template === 'mjolnir') {
+        const previous = this.mjolnir.state;
+        this.mjolnir.update(this.handTracker.pose, now);
+        if (previous !== this.mjolnir.state) this.onChange();
+        this.mjolnir.draw(p.drawingContext, this.mjolnirRenderer, now);
+      }
       if (!exporting) this.handTracker.draw(p.drawingContext); // 뼈대는 GIF에 넣지 않는다.
     }
     this.editor?.update();
+    composition.restore();
   }
 
   // ── 부품 사이 조율 ─────────────────────────────────────────
 
-  get trackHands() { return this.template === 'spider-man'; }
+  get trackHands() { return ['spider-man', 'mjolnir'].includes(this.template); }
+  get handInteractionActive() { return this.trackHands && this.camera.on && this.camera.sourceType === 'camera'; }
 
   setTemplate(template) {
-    if (!['none', 'spider-man'].includes(template) || template === this.template) return;
+    if (!['none', 'spider-man', 'mjolnir'].includes(template) || template === this.template) return;
     this.template = template;
     this.handTracker.retry();
     this.webShooter.reset();
+    this.mjolnir.reset();
     this.onChange();
   }
 
