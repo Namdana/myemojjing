@@ -231,7 +231,7 @@ for (const tabs of document.querySelectorAll('.sheet-tabs')) selectTab(tabs.clos
 // 모바일: 시트 바깥을 누르면 닫는다. 미리보기(캔버스)는 편집할 수 있게 그대로 둔다.
 document.addEventListener('pointerdown', event => {
   if (!mobileQuery.matches || !ui.panel || sheetClosing) return;
-  const keep = '.panel, .my-emoji-card, .nav, .stage, .color-picker, .toast, .more-menu, .download-modal, .sheet-backdrop, .viewer, .confirm-backdrop';
+  const keep = '.panel, .my-emoji-card, .nav, .stage, .color-picker, .toast, .more-menu, .download-modal, .sheet-backdrop, .viewer, .confirm-backdrop, .camera-help';
   if (!event.target.closest?.(keep)) closePanel();
 });
 
@@ -512,6 +512,19 @@ $('#durations').replaceChildren(...DURATIONS.map(seconds => el('button', {
   type: 'button', 'data-value': seconds, onclick: () => { if (!locked()) { recorder.duration = seconds; render(); } },
 }, `${seconds}초`)));
 $('#camera-on').onclick = () => emoji.startCamera();
+function openCameraHelp() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const guide = ios && !/CriOS|FxiOS|EdgiOS|KAKAOTALK|Instagram|FBAN|FBAV/i.test(ua) ? 'ios' : /Android/.test(ua) && /Chrome/.test(ua) && !/SamsungBrowser|; wv|KAKAOTALK|Instagram|FBAN|FBAV/i.test(ua) ? 'android' : 'other';
+  document.querySelectorAll('[data-camera-guide]').forEach(node => { node.open = node.dataset.cameraGuide === guide; });
+  if (!$('#camera-help').open) $('#camera-help').showModal();
+}
+$('#camera-help-open').onclick = openCameraHelp;
+$('#camera-help-close').onclick = () => $('#camera-help').close();
+$('#camera-help-retry').onclick = () => { $('#camera-help').close(); emoji.startCamera(); };
+$('#camera-help-upload').onclick = () => { $('#camera-help').close(); $('#video-file').click(); };
+// Escape는 dialog의 기본 닫기 동작에 맡기고 배경의 단축키는 실행하지 않는다.
+$('#camera-help').addEventListener('keydown', event => event.stopPropagation());
 $('#mirror').onclick = () => { camera.mirror = !camera.mirror; emoji.draw(emoji.p); render(); };
 $('#switch-camera').onclick = () => emoji.startCamera(camera.on && camera.sourceType === 'camera' && camera.facingMode === 'user' ? 'environment' : camera.on && camera.sourceType === 'camera' ? 'user' : camera.facingMode);
 // 셔터: 카메라 켜기 → 3초 세고 꾸민 화면 그대로 GIF 만들기 → 미리보기.
@@ -820,6 +833,7 @@ $('#viewer').addEventListener('click', event => {
   if (event.target === $('#viewer')) closeViewer();
 });
 document.addEventListener('keydown', event => {
+  if ($('#camera-help').open) return;
   if (event.key === 'Escape' && popover) { event.stopImmediatePropagation(); const anchor = popover.anchor; closePopover(); anchor?.focus(); return; }
   if (!viewer.item || !$('#confirm').hidden) return;
   // 뷰어가 떠 있는 동안 캔버스 단축키(Delete 등)는 막는다.
@@ -875,7 +889,13 @@ function showToast(type, message) {
 // 다른 모듈이 알린 오류(카메라 연결 실패 등)도 같은 토스트로 보여준다.
 let shownError = '';
 function syncError() {
-  if (emoji.error && emoji.error !== shownError) showToast('error', emoji.error);
+  if (emoji.error && emoji.error !== shownError) {
+    if (camera.permissionDenied) {
+      camera.permissionDenied = false;
+      openCameraHelp();
+    }
+    else showToast('error', emoji.error);
+  }
   shownError = emoji.error;
 }
 

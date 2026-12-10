@@ -8,6 +8,7 @@ class Camera {
     this.facingMode = 'user';
     this.mirror = true;
     this.busy = false;
+    this.permissionDenied = false;
     this.onEnded = () => {};
   }
 
@@ -25,6 +26,7 @@ class Camera {
   async start(facing = this.facingMode) {
     if (this.busy) return;
     this.busy = true;
+    this.permissionDenied = false;
     this.stop(); // 모바일은 기존 카메라를 해제해야 전/후면 전환이 된다.
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('카메라는 localhost 또는 HTTPS에서 사용할 수 있어요. 영상 업로드도 가능해요.');
@@ -44,8 +46,11 @@ class Camera {
         this.onEnded();
       });
     } catch (error) {
+      // 재생 정책으로 play()가 거부된 경우는 카메라 권한 거부와 구분한다.
+      this.permissionDenied = !this.stream && ['NotAllowedError', 'PermissionDeniedError'].includes(error.name);
+      const playbackBlocked = !!this.stream && error.name === 'NotAllowedError';
       this.stop();
-      throw new Error(this.describeError(error));
+      throw new Error(playbackBlocked ? '카메라 영상 재생이 차단됐어요. 브라우저에서 다시 시도해 주세요.' : this.describeError(error));
     } finally { this.busy = false; }
   }
 
