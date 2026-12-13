@@ -339,6 +339,9 @@ $('#hand-retry').onclick = () => {
   if (locked()) return;
   emoji.handTracker.retry();
   if (emoji.mjolnirRenderer?.failed) { emoji.mjolnirRenderer.graphics?.remove(); emoji.mjolnirRenderer = null; }
+  const mask = emoji.maskRenderer;
+  if (mask?.failed) { mask.graphics?.remove(); emoji.glassesRenderers.delete(emoji.mask.model.obj); }
+  if (emoji.faceTracker.status === 'error') emoji.faceTracker.retry();
   emoji.draw(emoji.p);
   refreshCanvas();
 };
@@ -946,12 +949,14 @@ function render() {
       ? ['📷', '카메라를 켜고 인터랙션을 선택하세요.']
       : emoji.template === 'none'
       ? ['✨', '인터랙션을 선택해 보세요!']
-      : hammer ? gestures[emoji.mjolnir.state] : ['🤟', '거미줄 발사 포즈를 취해보세요!'];
+      : hammer ? gestures[emoji.mjolnir.state]
+      : emoji.faceTracker.status !== 'tracking' ? ['🙂', '얼굴을 화면에 비추면 가면을 씌워줘요!']
+      : ['🤟', '거미줄 발사 포즈를 취해보세요!'];
     $('#interaction-gesture').textContent = symbol;
     $('#interaction-hint').textContent = instruction;
-    const modelFailed = hammer && emoji.mjolnirRenderer?.failed;
+    const modelFailed = hammer ? emoji.mjolnirRenderer?.failed : emoji.template === 'spider-man' && emoji.maskRenderer?.failed;
     const messages = { idle: '', loading: '준비 중…', searching: '손 찾는 중…', tracking: '', error: '손 추적을 다시 시도해 주세요.' };
-    const status = modelFailed ? '망치를 불러오지 못했어요.' : messages[tracker.status];
+    const status = modelFailed ? (hammer ? '망치를 불러오지 못했어요.' : '가면을 불러오지 못했어요.') : messages[tracker.status];
     const showStatus = hasInteractionCamera() && emoji.trackHands && !!status;
     $('#hand-status').textContent = showStatus ? status : '';
     $('#hand-status').style.visibility = showStatus ? 'visible' : 'hidden';

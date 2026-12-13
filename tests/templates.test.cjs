@@ -11,7 +11,7 @@ function setup() {
     class Caption {}
     class Recorder {}
   `, context);
-  vm.runInContext(['FaceTracker', 'HandTracker', 'WebShooter', 'Mjolnir', 'EmojiManager']
+  vm.runInContext(['FaceTracker', 'HandTracker', 'WebShooter', 'Mjolnir', 'FaceMask', 'EmojiManager']
     .map(name => fs.readFileSync(`js/core/${name}.js`, 'utf8')).join('\n') + '\nglobalThis.manager = new EmojiManager();', context);
   return context.manager;
 }
@@ -74,4 +74,21 @@ test('묠니르 선택 시 손 추적을 켜고 다른 인터랙션으로 바꾸
   manager.webShooter.webs.push({ born: 1000 });
   manager.setTemplate('mjolnir');
   assert.equal(manager.webShooter.webs.length, 0);
+});
+
+test('스파이더맨을 고르면 얼굴도 추적하고, 다시 고르면 가면 쓰기 연출을 처음부터 재생한다', () => {
+  const manager = setup();
+  manager.camera.on = true;
+  manager.camera.sourceType = 'camera';
+  assert.equal(manager.faceTracking, false);
+  manager.setTemplate('spider-man');
+  assert.equal(manager.maskActive, true);
+  assert.equal(manager.faceTracking, true);
+  manager.mask.started = 1000;
+  manager.setTemplate('none');
+  assert.equal(manager.faceTracking, false);
+  assert.equal(manager.mask.started, null);
+  manager.camera.sourceType = 'file';
+  manager.setTemplate('spider-man');
+  assert.equal(manager.maskActive, false);
 });

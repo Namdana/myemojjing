@@ -77,3 +77,14 @@ test('starts another inference immediately and applies the latest pose without s
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(calls,2);close(tracker.pose.x,280);
 });
+test('pose에 이마·턱·양 볼로 잰 얼굴 윤곽이 담긴다',()=>{
+  const points=Array.from({length:468},()=>({x:320,y:240,z:0}));
+  const set=(i,x,y)=>{points[i]={x,y,z:0};};
+  set(33,260,220);set(133,300,220);set(263,380,220);set(362,340,220);
+  set(10,320,120);set(152,320,400);set(234,220,240);set(454,420,240);
+  const pose=FaceTracker.poseFromLandmarks(points,640,480,false);
+  assert.ok(pose.face);
+  assert.ok(pose.face.top<0&&pose.face.bottom>0,'이마는 눈 위, 턱은 눈 아래');
+  assert.ok(pose.face.left<0&&pose.face.right>0);
+  assert.ok(Math.abs((pose.face.bottom-pose.face.top)/(pose.face.right-pose.face.left)-280/200)<.01);
+});

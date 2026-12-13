@@ -155,7 +155,7 @@ class FaceTracker {
       return [mirror ? size - x : x, (p.y - videoHeight / 2) * scale + size / 2, -p.z * scale];
     };
     const eyeA = [point(33), point(133)], eyeB = [point(263), point(362)];
-    const forehead = point(10), chin = point(152);
+    const forehead = point(10), chin = point(152), cheekA = point(234), cheekB = point(454);
     if ([...eyeA, ...eyeB, forehead, chin].some(p => !p)) return null;
     const average = pair => pair[0].map((n, i) => (n + pair[1][i]) / 2);
     let left = average(eyeA), right = average(eyeB);
@@ -165,6 +165,14 @@ class FaceTracker {
     if (distance < 8 || distance > size) return null;
     const axes = this.basis(across, chin.map((n, i) => n - forehead[i]));
     if (!axes || axes.front[2] < .12) return null;
-    return { x: (left[0]+right[0])/2, y: (left[1]+right[1])/2, width: distance * 2.3, ...axes };
+    const center = average([left, right]);
+    const along = (p, axis) => p.reduce((sum, n, i) => sum + (n - center[i]) * axis[i], 0);
+    // 얼굴 윤곽(두 눈 사이 기준, 얼굴 방향 축으로 잰 픽셀). 가면을 얼굴 전체에 맞출 때 쓴다.
+    const sides = cheekA && cheekB ? [along(cheekA, axes.right), along(cheekB, axes.right)] : null;
+    const face = sides && {
+      top: along(forehead, axes.down), bottom: along(chin, axes.down),
+      left: Math.min(...sides), right: Math.max(...sides),
+    };
+    return { x: (left[0]+right[0])/2, y: (left[1]+right[1])/2, width: distance * 2.3, ...axes, face };
   }
 }

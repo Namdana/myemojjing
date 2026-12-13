@@ -33,7 +33,7 @@ test('every face-tracking AR sticker ships its model, texture and thumbnail',()=
   const context=vm.createContext({});
   vm.runInContext(fs.readFileSync('js/core/StickerLibrary.js','utf8')+'\nglobalThis.LIB=STICKER_LIBRARY;',context);
   const ar=context.LIB.filter(item=>item.faceTracking);
-  assert.ok(ar.length>=3);
+  assert.ok(ar.length>=2);
   for(const item of ar){
     assert.ok(fs.existsSync(item.image),item.image);
     if(!item.model) continue;

@@ -85,6 +85,7 @@ class GlassesRenderer {
       this.graphics.pixelDensity(1);
       this.graphics.noStroke();
       this.graphics.textureMode(p.NORMAL);
+      this.bounds = GlassesRenderer.measure(this.geometry);
       this.ready = true;
     } catch (error) {
       console.warn('입체 렌더링을 사용할 수 없어 이미지로 눈 위치를 따라갑니다:', error);
@@ -92,8 +93,17 @@ class GlassesRenderer {
     }
     this.onChange();
   }
-  draw(pose) {
-    if (this.lastPose === pose) return this.output;
+  // 모델 좌표의 범위 (pose.width 단위). 가면을 얼굴 윤곽에 맞출 때 쓴다.
+  static measure(geometry) {
+    const vertices = (geometry?.vertices || []).filter(v => [v.x, v.y, v.z].every(Number.isFinite));
+    if (!vertices.length) return null;
+    const range = key => { const values = vertices.map(v => v[key]); return [Math.min(...values), Math.max(...values)]; };
+    const [minX, maxX] = range('x'), [minY, maxY] = range('y'), [minZ, maxZ] = range('z');
+    return { minX, maxX, minY, maxY, minZ, maxZ };
+  }
+  // fit이 있으면 얼굴 방향 축 안에서 { tx, ty, sx, sy, sz }로 옮기고 늘린다. 없으면 눈 너비에 맞춘다.
+  draw(pose, fit = null) {
+    if (this.lastPose === pose && this.lastFit === !!fit) return this.output;
     const g = this.graphics;
     g.clear();
     g.resetMatrix();
@@ -103,13 +113,15 @@ class GlassesRenderer {
     g.push();
     const { right: x, down: y, front: z } = pose;
     g.applyMatrix(x[0],x[1],x[2],0, y[0],y[1],y[2],0, z[0],z[1],z[2],0, 0,0,0,1);
-    g.scale(pose.width);
+    if (fit) { g.translate(fit.tx, fit.ty, 0); g.scale(fit.sx, fit.sy, fit.sz); }
+    else g.scale(pose.width);
     g.texture(this.texture);
     g.model(this.geometry);
     g.pop();
     this.outputContext.clearRect(0, 0, this.size, this.size);
     this.outputContext.drawImage(g.canvas, 0, 0);
     this.lastPose = pose;
+    this.lastFit = !!fit;
     return this.output;
   }
 }

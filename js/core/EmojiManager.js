@@ -39,6 +39,7 @@ class EmojiManager {
     this.webShooter = new WebShooter();
     this.mjolnir = new Mjolnir();
     this.mjolnirRenderer = null;
+    this.mask = new FaceMask();   // 인터랙션에서 쓰는 가면 (스파이더맨)
     this.glassesRenderers = new Map(); // 모델 OBJ 경로 → GlassesRenderer
     this.mode = 'edit';
     this.animation = 'none';
@@ -55,9 +56,10 @@ class EmojiManager {
     this.recorder.onError = message => this.setError(message);
     this.recorder.beforeRecord = async () => {
       await this.camera.rewind();
-      if (this.followFace && this.stickers.some(item => item.isFaceGlasses)) await this.faceTracker.prepare(this.camera);
+      if (this.faceTracking) await this.faceTracker.prepare(this.camera);
       if (this.handInteractionActive) await this.handTracker.prepare(this.camera);
       if (this.template === 'mjolnir') await this.mjolnirRenderer?.loading;
+      if (this.maskActive) { await this.maskRenderer?.loading; this.mask.restart(); } // GIF에 가면 쓰는 장면부터 담는다.
       this.draw(this.p);
     };
     this.recorder.renderFrame = () => this.draw(this.p);
@@ -97,6 +99,16 @@ class EmojiManager {
     return sticker ? this.glassesRenderers.get(sticker.model.obj) : null;
   }
 
+  // 같은 OBJ는 렌더러 하나를 같이 쓴다.
+  ensureFaceRenderer(p, model) {
+    if (this.glassesRenderers.has(model.obj) || typeof GlassesRenderer === 'undefined') return;
+    const renderer = new GlassesRenderer(p, () => this.onChange(), model);
+    this.glassesRenderers.set(model.obj, renderer);
+    renderer.loading = renderer.load();
+  }
+
+  get maskRenderer() { return this.glassesRenderers.get(this.mask.model.obj) || null; }
+
   get layers() {
     const current = [this.caption, ...this.stickers];
     this.layerOrder = this.layerOrder.filter(item => current.includes(item));
@@ -109,7 +121,7 @@ class EmojiManager {
   // 매 프레임: 원본(source)을 그리고 → 효과를 입혀 캔버스에 옮기고 → 문구를 얹는다.
   draw(p) {
     if (!p || !this.source || !this.preview) return;
-    const tracking = this.followFace && this.stickers.some(item => item.isFaceGlasses);
+    const tracking = this.faceTracking;
     this.faceTracker.tick(this.camera, tracking);
     this.handTracker.tick(this.camera, this.handInteractionActive);
     if (this.template === 'mjolnir' && this.handInteractionActive && !this.mjolnirRenderer) {
@@ -117,11 +129,8 @@ class EmojiManager {
       this.mjolnirRenderer.loading = this.mjolnirRenderer.load();
     }
     const faceSticker = tracking && this.camera.on && this.stickers.find(item => item.isFaceGlasses);
-    if (faceSticker && !this.glassesRenderers.has(faceSticker.model.obj)) {
-      const renderer = new GlassesRenderer(p, () => this.onChange(), faceSticker.model);
-      this.glassesRenderers.set(faceSticker.model.obj, renderer);
-      renderer.load();
-    }
+    if (faceSticker) this.ensureFaceRenderer(p, faceSticker.model);
+    if (this.maskActive) this.ensureFaceRenderer(p, this.mask.model);
     this.source.background('#191b18');
     if (this.camera.on) this.camera.draw(this.source);
 
@@ -183,6 +192,7 @@ class EmojiManager {
       item.draw(p);
       ctx.restore();
     }
+    if (this.maskActive) this.mask.draw(p.drawingContext, this.faceTracker.pose, this.maskRenderer, performance.now());
     if (this.handInteractionActive) {
       const now = performance.now();
       if (this.template === 'spider-man') {
@@ -204,6 +214,9 @@ class EmojiManager {
 
   get trackHands() { return ['spider-man', 'mjolnir'].includes(this.template); }
   get handInteractionActive() { return this.trackHands && this.camera.on && this.camera.sourceType === 'camera'; }
+  // 스파이더맨 인터랙션은 손(거미줄)과 함께 얼굴(가면)도 추적한다.
+  get maskActive() { return this.template === 'spider-man' && this.camera.on && this.camera.sourceType === 'camera'; }
+  get faceTracking() { return (this.followFace && this.stickers.some(item => item.isFaceGlasses)) || this.maskActive; }
 
   setTemplate(template) {
     if (!['none', 'spider-man', 'mjolnir'].includes(template) || template === this.template) return;
@@ -211,6 +224,7 @@ class EmojiManager {
     this.handTracker.retry();
     this.webShooter.reset();
     this.mjolnir.reset();
+    this.mask.restart();
     this.onChange();
   }
 
