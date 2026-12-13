@@ -543,7 +543,7 @@ $('#send-backward').onclick = () => emoji.editor?.reorder(-1);
 $('#bring-forward').onclick = () => emoji.editor?.reorder(1);
 $('#delete-element').onclick = () => { emoji.editor?.remove(); refreshCanvas(); };
 
-// 얼굴을 따라가는 선글라스는 캔버스에서 집기 어려워서 따로 지우는 버튼을 둔다.
+// 얼굴을 따라가는 AR 스티커는 캔버스에서 집기 어려워서 따로 지우는 버튼을 둔다.
 $('#remove-glasses').onclick = () => {
   if (locked()) return;
   if (emoji.editor?.selected?.isFaceGlasses) emoji.editor.select(null);
@@ -560,7 +560,7 @@ function renderFaceLayers() {
     const active = emoji.editor?.selected === item;
     return el('button', { type: 'button', role: 'option', class: `face-layer${active ? ' active' : ''}`, 'aria-selected': active,
       onclick: () => { if (!locked()) emoji.editor?.select(active ? null : item); } },
-    el('img', { src: item.image.src, alt: '' }), `선글라스${items.length > 1 ? ` ${i + 1}` : ''}`);
+    el('img', { src: item.image.src, alt: '' }), `${STICKER_LIBRARY[item.libraryIndex]?.name || 'AR 스티커'}${items.length > 1 ? ` ${i + 1}` : ''}`);
   }));
 }
 
@@ -969,10 +969,10 @@ function render() {
     show('#sticker-source-hint', !hasSource());
     const hasGlasses = emoji.stickers.some(item => item.isFaceGlasses);
     const tracker = emoji.faceTracker;
-    const messages = { idle: '카메라를 켜거나 영상을 불러오면 눈 위치를 찾아요.', loading: '얼굴 추적을 준비하는 중…', searching: '얼굴을 찾는 중… 얼굴이 보이지 않으면 선글라스가 숨겨져요.', tracking: emoji.glassesRenderer?.failed ? '눈 위치를 따라가는 중 · 이미지 모드' : '눈 위치와 고개 방향을 따라가는 중', error: tracker.error };
+    const messages = { idle: '카메라를 켜거나 영상을 불러오면 눈 위치를 찾아요.', loading: '얼굴 추적을 준비하는 중…', searching: '얼굴을 찾는 중… 얼굴이 보이지 않으면 AR 스티커가 숨겨져요.', tracking: emoji.glassesRenderer?.failed ? '눈 위치를 따라가는 중 · 이미지 모드' : '눈 위치와 고개 방향을 따라가는 중', error: tracker.error };
     show('#face-tools', hasGlasses);
     $('#face-follow').checked = emoji.followFace;
-    $('#face-status').textContent = !emoji.followFace ? '직접 편집 모드 · 선글라스를 드래그해 옮기세요.' : messages[tracker.status];
+    $('#face-status').textContent = !emoji.followFace ? '직접 편집 모드 · AR 스티커를 드래그해 옮기세요.' : messages[tracker.status];
     show('#face-retry', emoji.followFace && tracker.status === 'error' && location.protocol !== 'file:');
   }
   if (ui.panel === 'effect') {

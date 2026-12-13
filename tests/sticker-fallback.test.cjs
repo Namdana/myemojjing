@@ -29,3 +29,21 @@ test('file execution skips the unsupported 3D fetch path',async()=>{
   const {GlassesRenderer}=setup();const renderer=new GlassesRenderer({},()=>{});
   await renderer.load();assert.equal(renderer.ready,false);assert.equal(renderer.failed,true);
 });
+test('every face-tracking AR sticker ships its model, texture and thumbnail',()=>{
+  const context=vm.createContext({});
+  vm.runInContext(fs.readFileSync('js/core/StickerLibrary.js','utf8')+'\nglobalThis.LIB=STICKER_LIBRARY;',context);
+  const ar=context.LIB.filter(item=>item.faceTracking);
+  assert.ok(ar.length>=3);
+  for(const item of ar){
+    assert.ok(fs.existsSync(item.image),item.image);
+    if(!item.model) continue;
+    for(const file of [item.model.obj,item.model.texture]) assert.ok(fs.existsSync(file),file);
+    assert.doesNotMatch(fs.readFileSync(item.model.obj,'utf8'),/^mtllib/m,'p5 should not fetch a missing .mtl');
+  }
+});
+test('each AR model gets its own renderer size and paths',()=>{
+  const {GlassesRenderer}=setup();
+  const mask=new GlassesRenderer({},()=>{},{obj:'a.obj',texture:'a.jpg',size:720});
+  assert.equal(mask.size,720);assert.equal(mask.model.obj,'a.obj');
+  assert.equal(new GlassesRenderer({},()=>{}).size,480);
+});

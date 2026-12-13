@@ -39,7 +39,7 @@ class EmojiManager {
     this.webShooter = new WebShooter();
     this.mjolnir = new Mjolnir();
     this.mjolnirRenderer = null;
-    this.glassesRenderer = null;
+    this.glassesRenderers = new Map(); // 모델 OBJ 경로 → GlassesRenderer
     this.mode = 'edit';
     this.animation = 'none';
     this.fade = 'both';
@@ -91,6 +91,12 @@ class EmojiManager {
   }
 
   // 문구와 스티커가 그려지는 순서를 유지하고 추가/삭제를 반영한다.
+  // 지금 캔버스에 있는 얼굴 추적 스티커의 3D 렌더러
+  get glassesRenderer() {
+    const sticker = this.stickers.find(item => item.isFaceGlasses);
+    return sticker ? this.glassesRenderers.get(sticker.model.obj) : null;
+  }
+
   get layers() {
     const current = [this.caption, ...this.stickers];
     this.layerOrder = this.layerOrder.filter(item => current.includes(item));
@@ -110,9 +116,11 @@ class EmojiManager {
       this.mjolnirRenderer = new MjolnirRenderer(p, () => this.onChange());
       this.mjolnirRenderer.loading = this.mjolnirRenderer.load();
     }
-    if (tracking && this.camera.on && !this.glassesRenderer) {
-      this.glassesRenderer = new GlassesRenderer(p, () => this.onChange());
-      this.glassesRenderer.load();
+    const faceSticker = tracking && this.camera.on && this.stickers.find(item => item.isFaceGlasses);
+    if (faceSticker && !this.glassesRenderers.has(faceSticker.model.obj)) {
+      const renderer = new GlassesRenderer(p, () => this.onChange(), faceSticker.model);
+      this.glassesRenderers.set(faceSticker.model.obj, renderer);
+      renderer.load();
     }
     this.source.background('#191b18');
     if (this.camera.on) this.camera.draw(this.source);
