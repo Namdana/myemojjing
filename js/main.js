@@ -1035,7 +1035,7 @@ function render() {
   show('#canvas-tools', hasElements() && !lock);
   const faces = faceLayers();
   show('#face-layers', faces.length > 0 && !lock);
-  if (faces.length && !lock) renderOnce('face-layers', `${faces.length}|${faces.indexOf(selected)}`, renderFaceLayers);
+  if (faces.length && !lock) renderOnce('face-layers', `${faces.map(item => item.libraryIndex).join(',')}|${faces.indexOf(selected)}`, renderFaceLayers);
   if (clearArmed && (lock || !hasElements())) disarmClear();
   $('#send-backward').disabled = !emoji.editor?.canReorder(-1);
   $('#bring-forward').disabled = !emoji.editor?.canReorder(1);
