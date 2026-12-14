@@ -162,7 +162,9 @@ class EmojiManager {
       composition.translate(shake.x, shake.y);
     }
     p.image(this.preview, 0, 0);
-    const animating = this.motionPreview || (this.recorder.busy && this.recorder.purpose === 'export');
+    // 움직임·페이드는 실제 녹화 중에만 적용한다. 카운트다운(3·2·1) 동안엔 경과 시간이 0이라
+    // 페이드 인 투명도가 0이 되어 글자·스티커가 사라지므로 제외한다.
+    const animating = this.motionPreview || (this.recorder.phase === 'recording' && this.recorder.purpose === 'export');
     const time = this.motionPreview ? ((performance.now() - this.previewStarted) / 1000) % this.recorder.duration : this.recorder.elapsed;
     for (const item of this.layers) {
       const ctx = p.drawingContext;
