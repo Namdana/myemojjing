@@ -120,6 +120,9 @@ fieldset { border:0; margin:0; padding:0; min-width:0; }
 .template-card.active { border-color:var(--lime700); background:var(--lime300); }
 .template-card:disabled { opacity:.45; cursor:not-allowed; }
 .template-card:disabled:hover { border-color:var(--n200); }
+.template-card.blocked, .sticker-card.blocked { opacity:.45; cursor:not-allowed; }
+.template-card.blocked:hover, .sticker-card.blocked:hover { border-color:var(--n200); }
+.sticker-card.blocked:active { transform:none; }
 .template-card .template-symbol { font-size:32px; line-height:1; }
 .interaction-guide { height:164px; flex:0 0 164px; display:grid; grid-template-rows:36px 40px 18px 20px; gap:4px; align-content:center; justify-items:center; padding:12px; border-radius:12px; background:var(--n900); color:var(--n0); overflow:hidden; }
 .interaction-gesture { font-size:32px; line-height:36px; }

@@ -106,6 +106,12 @@ const locked = () => recorder.busy || recorder.phase === 'done';
 const hasSource = () => camera.on;
 const hasInteractionCamera = () => camera.on && camera.sourceType === 'camera';
 const isAR = sticker => !!sticker.isFaceGlasses;
+// 스파이더맨 인터랙션은 얼굴에 가면을 씌우므로, 눈에 끼는 AR 스티커와 함께 쓰지 않는다.
+const hasARSticker = () => emoji.stickers.some(isAR);
+const AR_BLOCKED_MESSAGE = '스파이더맨 가면을 쓰는 중에는 AR 스티커를 넣을 수 없어요.';
+const SPIDER_BLOCKED_MESSAGE = 'AR 스티커를 지운 뒤에 스파이더맨을 쓸 수 있어요.';
+const arBlocked = item => item.ar && emoji.template === 'spider-man';
+const interactionBlocked = item => item.key === 'spider-man' && hasARSticker();
 function needSource(what = '스티커를 추가할') {
   if (hasSource()) return false;
   showToast('warning', `카메라를 켜거나 영상을 불러온 뒤에 ${what} 수 있어요.`);
@@ -348,12 +354,21 @@ $('#hand-retry').onclick = () => {
 
 // ── 스티커 패널 ─────────────────────────────────────────────────────
 function stickerCard(item) {
-  if (item.kind === 'interaction') return el('button', {
-    type: 'button', class: `template-card${emoji.template === item.key ? ' active' : ''}`, 'aria-pressed': emoji.template === item.key,
-    disabled: !hasInteractionCamera(),
-    onclick: () => { if (locked() || !hasInteractionCamera()) return; emoji.setTemplate(item.key); refreshCanvas(); },
-  }, el('span', { class: 'template-symbol', 'aria-hidden': 'true' }, item.symbol), el('span', {}, item.name));
-  const card = el('button', { type: 'button', class: 'sticker-card', title: item.name, 'aria-label': `${item.name} 스티커 추가`, onclick: () => addSticker(item) });
+  if (item.kind === 'interaction') {
+    const blocked = interactionBlocked(item);
+    return el('button', {
+      type: 'button', class: `template-card${emoji.template === item.key ? ' active' : ''}${blocked ? ' blocked' : ''}`, 'aria-pressed': emoji.template === item.key,
+      'aria-disabled': blocked, title: blocked ? SPIDER_BLOCKED_MESSAGE : item.name,
+      disabled: !hasInteractionCamera(),
+      onclick: () => {
+        if (locked() || !hasInteractionCamera()) return;
+        if (interactionBlocked(item)) { showToast('warning', SPIDER_BLOCKED_MESSAGE); return; }
+        emoji.setTemplate(item.key); refreshCanvas();
+      },
+    }, el('span', { class: 'template-symbol', 'aria-hidden': 'true' }, item.symbol), el('span', {}, item.name));
+  }
+  const blocked = arBlocked(item);
+  const card = el('button', { type: 'button', class: `sticker-card${blocked ? ' blocked' : ''}`, title: blocked ? AR_BLOCKED_MESSAGE : item.name, 'aria-label': `${item.name} 스티커 추가`, 'aria-disabled': blocked, onclick: () => addSticker(item) });
   if (item.kind === 'emoji') card.textContent = item.symbol;
   else if (item.kind === 'image' || item.kind === 'upload') card.append(el('img', { src: item.src, alt: '', loading: 'lazy' }));
   else {
@@ -392,6 +407,7 @@ function renderStickers() {
 // 캔버스에 올렸으면 true를 돌려준다.
 async function addSticker(item) {
   if (locked() || loadingSticker || needSource()) return false;
+  if (arBlocked(item)) { showToast('warning', AR_BLOCKED_MESSAGE); return false; }
   // 같은 AR 스티커가 이미 있으면 새로 만들지 않고 그걸 고른다.
   const sameAR = item.ar && emoji.stickers.find(s => isAR(s) && s.libraryIndex === item.index);
   if (sameAR) { emoji.editor?.select(sameAR); showToast('warning', 'AR 스티커는 하나만 넣을 수 있어요.'); refreshCanvas(); return false; }
@@ -969,7 +985,7 @@ function render() {
     if ($('#caption').value !== caption.text) $('#caption').value = caption.text;
   }
   if (ui.panel === 'sticker') {
-    renderOnce('stickers', `${ui.stickerCategory}|${ui.stickersExpanded}|${ui.myStickers.length}|${mobileQuery.matches}|${emoji.template}|${hasInteractionCamera()}`, renderStickers);
+    renderOnce('stickers', `${ui.stickerCategory}|${ui.stickersExpanded}|${ui.myStickers.length}|${mobileQuery.matches}|${emoji.template}|${hasInteractionCamera()}|${hasARSticker()}`, renderStickers);
     $('#panel-sticker').classList.toggle('no-source', !hasSource());
     show('#sticker-source-hint', !hasSource());
     const hasGlasses = emoji.stickers.some(item => item.isFaceGlasses);
