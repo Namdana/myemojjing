@@ -1,4 +1,7 @@
 // ml5.js FaceMesh predictions use the original video coordinates (no double mirroring).
+// 얼굴은 최대 MAX_FACES명까지 찾는다. pose는 가장 왼쪽 사람, poses는 찾은 사람 모두(왼쪽부터).
+const MAX_FACES = 4;
+
 class FaceTracker {
   constructor(onChange = () => {}) {
     this.onChange = onChange;
@@ -24,13 +27,23 @@ class FaceTracker {
   // 손 추적(HandTracker)은 아래 둘과 문구만 바꿔 쓴다.
   createDetector() {
     return ml5.faceMesh({
-      runtime: 'tfjs', maxFaces: 1, refineLandmarks: false, flipHorizontal: false,
+      runtime: 'tfjs', maxFaces: MAX_FACES, refineLandmarks: false, flipHorizontal: false,
       detectorModelUrl: 'assets/models/face-detector/model.json',
       landmarkModelUrl: 'assets/models/face-mesh/model.json',
     });
   }
   readPose(faces, video) {
-    return FaceTracker.poseFromLandmarks(faces[0]?.keypoints, video.videoWidth, video.videoHeight, this.mirror);
+    // 화면 왼쪽부터 정렬해 프레임마다 사람 순서가 크게 뒤바뀌지 않게 한다.
+    this.found = faces.slice(0, MAX_FACES)
+      .map(face => FaceTracker.poseFromLandmarks(face.keypoints, video.videoWidth, video.videoHeight, this.mirror))
+      .filter(Boolean)
+      .sort((a, b) => a.x - b.x);
+    return this.found[0] || null;
+  }
+  // 찾은 얼굴 모두. pose를 직접 넣은 경우(테스트 등)에도 그 하나는 돌려준다.
+  get poses() {
+    if (!this.pose) return [];
+    return this.found?.[0] === this.pose ? this.found : [this.pose];
   }
   get label() { return '얼굴'; }
   get loadHint() { return 'GitHub Pages에서 모델 파일이 함께 올라갔는지'; }
@@ -79,6 +92,7 @@ class FaceTracker {
     this.video = video;
     this.mirror = mirror;
     this.pose = null;
+    this.found = null;
     this.lastSeen = 0;
   }
 

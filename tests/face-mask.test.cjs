@@ -59,3 +59,17 @@ test('인터랙션 가면 모델과 텍스처 파일이 함께 들어 있다', (
   for (const file of [MODEL.obj, MODEL.texture]) assert.ok(fs.existsSync(file), file);
   assert.doesNotMatch(fs.readFileSync(MODEL.obj, 'utf8'), /^mtllib/m);
 });
+
+test('가면 쓰기 연출은 사람마다 따로 시작하고, 사라진 자리는 다시 처음부터 재생한다', () => {
+  const { FaceMask } = setup();
+  const mask = new FaceMask();
+  mask.starts = [1000];
+  mask.starts[1] = 2000;
+  assert.equal(mask.progress(2000, 0), 1);
+  assert.equal(mask.progress(2000, 1), 0);
+  mask.keep(1);
+  assert.equal(mask.starts.length, 1);
+  assert.equal(mask.progress(5000, 1), 0);
+  mask.restart();
+  assert.equal(mask.started, null);
+});

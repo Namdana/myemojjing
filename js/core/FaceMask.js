@@ -11,14 +11,21 @@ class FaceMask {
     this.model = model;
     this.margin = margin;
     this.duration = 650;   // 쓰는 연출 길이(ms)
-    this.started = null;   // 얼굴을 처음 찾은 시각. 이때부터 연출을 재생한다.
+    this.starts = [];      // 사람(왼쪽부터 순서)마다 얼굴을 처음 찾은 시각. 이때부터 연출을 재생한다.
     this.buffer = null;
   }
 
-  restart() { this.started = null; }
+  get started() { return this.starts[0] ?? null; }
+  set started(time) { this.starts[0] = time; }
 
-  progress(now) {
-    return this.started == null ? 0 : Math.min(1, Math.max(0, (now - this.started) / this.duration));
+  restart() { this.starts = []; }
+
+  // 화면에서 사라진 사람 자리는 비워, 다시 나타나면 가면 쓰는 연출부터 재생한다.
+  keep(count) { this.starts.length = Math.min(this.starts.length, count); }
+
+  progress(now, slot = 0) {
+    const started = this.starts[slot];
+    return started == null ? 0 : Math.min(1, Math.max(0, (now - started) / this.duration));
   }
 
   // 끝에서 살짝 넘쳤다 돌아오는 ease-out-back. 손으로 당겨 쓰는 느낌을 준다.
@@ -44,9 +51,9 @@ class FaceMask {
     return { sx, sy, sz: (sx + sy) / 2, tx: left - bounds.minX * sx, ty: top - bounds.minY * sy, top, bottom };
   }
 
-  draw(ctx, pose, renderer, now) {
+  draw(ctx, pose, renderer, now, slot = 0) {
     if (!pose || !renderer?.ready) return;
-    if (this.started == null) this.started = now;
+    if (this.starts[slot] == null) this.starts[slot] = now;
     const bounds = renderer.bounds || { minX: -0.5, maxX: 0.5, minY: -0.7, maxY: 0.9 };
     const fit = FaceMask.fit(pose.face, renderer.bounds, this.margin);
     let image;
@@ -61,7 +68,7 @@ class FaceMask {
     }
     const size = renderer.size;
     const originX = pose.x - size / 2, originY = pose.y - size / 2;
-    const t = this.progress(now);
+    const t = this.progress(now, slot);
     if (t >= 1) { ctx.drawImage(image, originX, originY); return; }
 
     const eased = FaceMask.ease(t);

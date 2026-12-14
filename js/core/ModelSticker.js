@@ -18,11 +18,16 @@ class FaceGlassesSticker extends ImageSticker {
   }
   draw(p) {
     if (!this.faceAttached) { super.draw(p); return; }
-    const pose = this.manager.faceTracker.pose;
-    if (!pose) {
-      if (this.manager.faceTracker.status !== 'searching') super.draw(p);
+    const tracker = this.manager.faceTracker;
+    const poses = tracker.poses || (tracker.pose ? [tracker.pose] : []);
+    if (!poses.length) {
+      if (tracker.status !== 'searching') super.draw(p);
       return;
     }
+    // 찾은 얼굴마다 하나씩 씌운다.
+    for (const pose of poses) this.drawOn(p, pose);
+  }
+  drawOn(p, pose) {
     const renderer = this.manager.glassesRenderers?.get(this.model.obj);
     const ctx = p.drawingContext;
     if (renderer?.ready) {

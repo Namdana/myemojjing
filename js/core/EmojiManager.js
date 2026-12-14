@@ -194,7 +194,11 @@ class EmojiManager {
       item.draw(p);
       ctx.restore();
     }
-    if (this.maskActive) this.mask.draw(p.drawingContext, this.faceTracker.pose, this.maskRenderer, performance.now());
+    if (this.maskActive) {
+      const poses = this.faceTracker.poses, now = performance.now();
+      poses.forEach((pose, slot) => this.mask.draw(p.drawingContext, pose, this.maskRenderer, now, slot));
+      this.mask.keep(poses.length);
+    }
     if (this.handInteractionActive) {
       const now = performance.now();
       if (this.template === 'spider-man') {

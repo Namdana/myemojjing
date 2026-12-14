@@ -88,3 +88,23 @@ test('pose에 이마·턱·양 볼로 잰 얼굴 윤곽이 담긴다',()=>{
   assert.ok(pose.face.left<0&&pose.face.right>0);
   assert.ok(Math.abs((pose.face.bottom-pose.face.top)/(pose.face.right-pose.face.left)-280/200)<.01);
 });
+
+test('여러 명이면 최대 4명까지 왼쪽부터 찾고, pose는 가장 왼쪽 사람이다',async()=>{
+  const shifted=dx=>landmarks().map(p=>({...p,x:p.x+dx}));
+  const tracker=new FaceTracker();const video={videoWidth:640,videoHeight:480};
+  // 일부러 오른쪽 사람부터, 5명을 넘긴다.
+  tracker.model={detect:async()=>[150,-150,0,100,-100].map(dx=>({keypoints:shifted(dx*.4)}))};
+  tracker.tick({on:true,video,mirror:false},true);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(tracker.poses.length,4);
+  const xs=tracker.poses.map(p=>p.x);
+  assert.deepEqual([...xs].sort((a,b)=>a-b),xs);
+  assert.equal(tracker.pose,tracker.poses[0]);
+});
+test('pose를 직접 넣거나 얼굴을 놓치면 poses도 따라간다',()=>{
+  const tracker=new FaceTracker();
+  assert.deepEqual([...tracker.poses],[]);
+  tracker.pose=FaceTracker.poseFromLandmarks(landmarks(),640,480,false);
+  assert.equal(tracker.poses.length,1);assert.equal(tracker.poses[0],tracker.pose);
+  tracker.reset();assert.equal(tracker.poses.length,0);
+});

@@ -47,3 +47,12 @@ test('each AR model gets its own renderer size and paths',()=>{
   assert.equal(mask.size,720);assert.equal(mask.model.obj,'a.obj');
   assert.equal(new GlassesRenderer({},()=>{}).size,480);
 });
+test('AR 스티커는 찾은 얼굴마다 하나씩 그린다',()=>{
+  const {FaceGlassesSticker}=setup();
+  const pose=x=>({x,y:200,width:100,right:[1,0,0],down:[0,1,0],front:[0,0,1]});
+  const poses=[pose(100),pose(240),pose(380)];
+  const manager={followFace:true,faceTracker:{status:'tracking',pose:poses[0],poses}};
+  const sticker=new FaceGlassesSticker({},manager);const drawn=[];
+  sticker.drawOn=(p,item)=>drawn.push(item.x);sticker.draw({});
+  assert.deepEqual(drawn,[100,240,380]);
+});
