@@ -70,7 +70,11 @@ class Mjolnir {
     // 검출 순서가 바뀌어도 처음 선택한 손을 유지한다.
     const candidates = (hands || []).map(hand => ({ hand, grip: Mjolnir.grip(hand) }));
     const distance = candidate => Math.hypot(candidate.grip.x - this.target.x, candidate.grip.y - this.target.y);
-    const owned = this.owner && candidates.find(c => c.hand.handedness === this.owner);
+    // 손이 여러 개(두 사람)면 같은 쪽 손이 둘일 수 있어, 그중 원래 위치에 가까운 손을 고른다.
+    const sameSide = this.owner ? candidates.filter(c => c.hand.handedness === this.owner) : [];
+    const owned = this.target && sameSide.length > 1
+      ? sameSide.sort((a, b) => distance(a) - distance(b))[0]
+      : sameSide[0];
     const candidate = owned || (this.target
       ? (candidates.length === 1 ? candidates[0] : candidates.filter(c => distance(c) < 260).sort((a, b) => distance(a) - distance(b))[0])
       : candidates.find(c => c.hand.open));

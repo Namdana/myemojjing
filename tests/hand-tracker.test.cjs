@@ -114,3 +114,14 @@ test('손목 연결선 뒤에 고정점에서 방사형 거미줄과 고리가 �
   assert.equal(commands.filter(([name]) => name === 'lineTo').length, web.shape.length);
   assert.ok(commands.some(([name]) => name === 'quadraticCurveTo'));
 });
+
+test('두 사람의 손 4개가 동시에 포즈를 취하면 거미줄도 4개가 따로 나간다', () => {
+  assert.equal(HandTracker.MAX_HANDS, 4);
+  const shooter = new WebShooter();
+  const at = x => ({ spider: true, points: [{ x, y: 400 }], fingers: { index: { x, y: 300 }, pinky: { x: x + 10, y: 300 } } });
+  const hands = [at(40), at(160), at(300), at(440)];
+  shooter.update(hands, 0);
+  shooter.update(hands, WebShooter.HOLD + 10);
+  assert.equal(shooter.webs.length, 4);
+  assert.equal(shooter.webs.filter(web => web.born).length, 4);
+});

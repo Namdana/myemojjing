@@ -287,3 +287,13 @@ test('던진 망치는 화면에서 충돌하고 균열·충격파·흔들림을
   assert.equal(hammer.state, 'idle');
   assert.equal(hammer.impact, null);
 });
+
+test('두 사람이라 같은 쪽 손이 둘이어도 망치를 잡은 손에서 다른 사람 손으로 옮겨가지 않는다', () => {
+  assert.equal(HandTracker.MAX_HANDS, 4);
+  const hammer = new Mjolnir();
+  hammer.owner = 'Right';
+  hammer.target = Mjolnir.grip(hand(100));
+  const mine = { ...hand(100), handedness: 'Right' }, other = { ...hand(400), handedness: 'Right' };
+  hammer.update([other, mine], 0);
+  assert.ok(Math.abs(hammer.target.x - Mjolnir.grip(mine).x) < 1e-9);
+});

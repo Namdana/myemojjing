@@ -5,10 +5,12 @@
 //   fingers — 손가락 끝 { thumb, index, middle, ring, pinky }
 //   spider  — 스파이더맨 포즈(검지·새끼만 펴고 중지·약지는 접기)인지
 class HandTracker extends FaceTracker {
+  static MAX_HANDS = 4; // 두 사람의 양손까지
+
   createDetector() {
     // 모델 파일은 ml5가 인터넷에서 받아온다. (카메라 영상은 밖으로 나가지 않는다)
     return ml5.handPose({
-      runtime: 'tfjs', modelType: 'lite', maxHands: 2, flipHorizontal: false,
+      runtime: 'tfjs', modelType: 'lite', maxHands: HandTracker.MAX_HANDS, flipHorizontal: false,
     });
   }
   readPose(hands, video) {
