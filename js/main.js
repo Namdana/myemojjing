@@ -708,7 +708,8 @@ async function shareEmoji(item) {
   const file = new File([item.blob], fileName(item.createdAt), { type: 'image/gif' });
   if (navigator.canShare?.({ files: [file] })) {
     sharing = true;
-    try { await navigator.share({ files: [file], title: 'MyEmojjing' }); }
+    // title·text를 넣으면 메시지 앱이 그 글자를 본문에 함께 붙여 보낸다. GIF 파일만 보낸다.
+    try { await navigator.share({ files: [file] }); }
     catch (error) { if (error.name !== 'AbortError') { console.error('공유 실패:', error); showToast('error', '공유하지 못했어요. 다시 시도해 주세요.'); } }
     finally { sharing = false; shareClosedAt = performance.now(); }
     return;
